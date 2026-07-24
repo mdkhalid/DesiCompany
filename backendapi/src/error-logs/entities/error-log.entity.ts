@@ -48,7 +48,6 @@ export class ErrorLog extends BaseEntity {
     type: 'varchar',
     length: 64,
     nullable: true,
-    unique: true,
     name: 'fingerprint',
   })
   fingerprint: string;

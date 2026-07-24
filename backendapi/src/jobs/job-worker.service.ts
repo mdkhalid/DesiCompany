@@ -29,9 +29,11 @@ export class JobWorker implements OnModuleInit, OnModuleDestroy {
           if (!handler) return;
           try {
             await handler(job.data?.payload || job.data);
-          } catch (err) {
-            this.logger.warn(`Job ${job.id} (${job.name}) failed: ${err}`);
-            throw err;
+          } catch (_err) {
+            this.logger.warn(
+              `Job ${job.id} (${job.name}) failed: ${String(_err)}`,
+            );
+            throw _err;
           }
         },
         {
@@ -48,7 +50,7 @@ export class JobWorker implements OnModuleInit, OnModuleDestroy {
       });
 
       this.logger.log('JobWorker started');
-    } catch (err) {
+    } catch {
       this.logger.warn('JobWorker failed to start');
     }
   }
@@ -62,13 +64,16 @@ export class JobWorker implements OnModuleInit, OnModuleDestroy {
 
   private collectHandlers() {
     for (const [, moduleRef] of this.modulesContainer) {
-      const instance = moduleRef.instance as any;
+      const instance = moduleRef.instance as { handleJob?: Function; handledJobType?: JobType };
       if (!instance || typeof instance.handleJob !== 'function') {
         continue;
       }
-      const type = instance.handledJobType;
+      const type = instance.handledJobType as JobType | undefined;
       if (type) {
-        this.handlers.set(type, instance.handleJob.bind(instance));
+        this.handlers.set(
+          type,
+          (instance.handleJob as JobHandler).bind(instance),
+        );
       }
     }
   }

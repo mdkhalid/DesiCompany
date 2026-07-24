@@ -145,6 +145,8 @@ async function bootstrap() {
         preload: true,
       },
       referrerPolicy: { policy: 'same-origin' },
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      crossOriginOpenerPolicy: { policy: 'unsafe-none' },
       xPoweredBy: false,
     }),
   );

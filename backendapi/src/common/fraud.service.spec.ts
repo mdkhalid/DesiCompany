@@ -29,21 +29,19 @@ describe('FraudService', () => {
     service = module.get(FraudService);
   });
 
-  it('checkOtpAbuse should pass for first attempt', async () => {
-    await expect(service.checkOtpAbuse('+919876543210')).resolves.toBeUndefined();
+  it('checkOtpAbuse should pass for first attempt', () => {
+    expect(service.checkOtpAbuse('+919876543210')).toBeUndefined();
   });
 
-  it('checkOtpAbuse should pass for repeated attempts under 15 minutes', async () => {
-    await service.checkOtpAbuse('+919876543210');
-    await service.checkOtpAbuse('+919876543210');
-    await service.checkOtpAbuse('+919876543210');
-    await expect(service.checkOtpAbuse('+919876543210')).resolves.toBeUndefined();
+  it('checkOtpAbuse should pass for repeated attempts under 15 minutes', () => {
+    service.checkOtpAbuse('+919876543210');
+    service.checkOtpAbuse('+919876543210');
+    service.checkOtpAbuse('+919876543210');
+    expect(service.checkOtpAbuse('+919876543210')).toBeUndefined();
   });
 
-  it('checkPayoutVelocity should allow first payout', async () => {
-    await expect(
-      service.checkPayoutVelocity('user-1'),
-    ).resolves.toBeUndefined();
+  it('checkPayoutVelocity should allow first payout', () => {
+    expect(service.checkPayoutVelocity('user-1')).toBeUndefined();
   });
 
   it('checkFakeBookingPatterns should not throw', async () => {

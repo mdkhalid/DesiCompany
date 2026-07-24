@@ -8,6 +8,9 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
+import { randomBytes } from 'crypto';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { UploadsService } from './uploads.service';
@@ -48,7 +51,18 @@ export class UploadsController {
 
   @Post('profile-image')
   @ApiOperation({ summary: 'Upload profile image' })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: './uploads/profile',
+        filename: (req, file, cb) => {
+          const ext = extname(file.originalname);
+          const uniqueSuffix = randomBytes(16).toString('hex');
+          cb(null, `${uniqueSuffix}${ext}`);
+        },
+      }),
+    }),
+  )
   uploadProfileImage(
     @UploadedFile() file: Express.Multer.File,
     @Req() _req: AuthRequest,
@@ -56,7 +70,7 @@ export class UploadsController {
     if (!file) {
       throw new BadRequestException('File is required');
     }
-    const url = this.uploadsService.getFileUrl(`misc/${file.filename}`);
+    const url = this.uploadsService.getFileUrl(`profile/${file.filename}`);
     return {
       url,
       filename: file.filename,

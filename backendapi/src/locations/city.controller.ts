@@ -6,10 +6,8 @@ import {
   Patch,
   Param,
   Delete,
-  UseGuards,
 } from '@nestjs/common';
 import { CityService } from './city.service';
-import { City } from './entities/city.entity';
 
 class CreateCityDto {
   nameEn: string;

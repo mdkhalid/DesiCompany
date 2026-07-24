@@ -792,10 +792,8 @@ async function seed() {
     }
   }
 
-  const backfillCityRef = async (
-    repo: any,
-    cityColumn: string,
-  ): Promise<void> => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const backfillCityRef = async (repo: any, cityColumn: string): Promise<void> => {
     const rows = await repo.find();
     for (const row of rows) {
       const textCity = row[cityColumn] as string | undefined;

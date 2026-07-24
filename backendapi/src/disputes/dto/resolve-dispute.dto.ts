@@ -5,9 +5,7 @@ export class ResolveDisputeDto {
   @IsEnum(DisputeStatus)
   @IsNotEmpty()
   status:
-    | DisputeStatus.RESOLVED
-    | DisputeStatus.DISMISSED
-    | DisputeStatus.IN_REVIEW;
+    DisputeStatus.RESOLVED | DisputeStatus.DISMISSED | DisputeStatus.IN_REVIEW;
 
   @IsString()
   @IsNotEmpty()

@@ -21,7 +21,7 @@ export class FraudService {
     private readonly userRepository: Repository<User>,
   ) {}
 
-  async checkOtpAbuse(phone: string): Promise<void> {
+  checkOtpAbuse(phone: string): void {
     const now = Date.now();
     const attempt = this.otpAttempts.get(phone);
 
@@ -54,7 +54,7 @@ export class FraudService {
     });
   }
 
-  async checkPayoutVelocity(userId: string): Promise<void> {
+  checkPayoutVelocity(userId: string): void {
     const now = Date.now();
     const lastPayoutAt = this.payoutCooldowns.get(userId);
 
@@ -81,7 +81,7 @@ export class FraudService {
 
   async checkFakeBookingPatterns(
     customerId: string,
-    providerId: string,
+    _providerId: string,
   ): Promise<void> {
     const recent = await this.userRepository
       .createQueryBuilder('u')
@@ -91,10 +91,10 @@ export class FraudService {
       .andWhere("b.created_at > now() - interval '7 days'")
       .getRawOne();
 
-    const count = Number(recent?.cnt || 0);
+    const count = Number((recent as Record<string, unknown>)?.cnt || 0);
     if (count > 5) {
       this.logger.warn(
-        `Customer ${customerId} has ${count} bookings in 7 days with provider ${providerId}`,
+        `Customer ${customerId} has ${count} bookings in 7 days with provider ${_providerId}`,
       );
     }
   }

@@ -17,7 +17,6 @@ export default function Users() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [bulkLoading, setBulkLoading] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -65,7 +64,6 @@ export default function Users() {
 
   async function handleBulkAction() {
     if (!bulkAction || selectedUsers.size === 0) return;
-    setBulkLoading(true);
     const action = bulkAction === 'suspend' ? 'suspend' : 'activate';
     if (!confirm(`Are you sure you want to ${action} ${selectedUsers.size} users?`)) return;
 
@@ -84,7 +82,7 @@ export default function Users() {
     } catch (e: unknown) {
       notify.error(e instanceof Error ? e.message : 'Failed to perform bulk action');
     } finally {
-      setBulkLoading(false);
+      // no cleanup needed
     }
   }
 

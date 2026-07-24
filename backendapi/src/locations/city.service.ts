@@ -18,12 +18,12 @@ export class CityService {
     sortOrder?: number;
   }) {
     const city = this.cityRepository.create({
-      nameEn: dto.nameEn.trim() as any,
-      nameHi: dto.nameHi.trim() as any,
-      state: dto.state?.trim() || (null as any),
+      nameEn: dto.nameEn.trim(),
+      nameHi: dto.nameHi.trim(),
+      state: dto.state?.trim() ?? undefined,
       isActive: dto.isActive ?? true,
       sortOrder: dto.sortOrder ?? 0,
-    } as any);
+    });
     return this.cityRepository.save(city);
   }
 
@@ -52,10 +52,9 @@ export class CityService {
     }>,
   ) {
     const city = await this.findOne(id);
-    if (dto.nameEn !== undefined) (city as any).nameEn = dto.nameEn.trim();
-    if (dto.nameHi !== undefined) (city as any).nameHi = dto.nameHi.trim();
-    if (dto.state !== undefined)
-      (city as any).state = dto.state?.trim() || (null as any);
+    if (dto.nameEn !== undefined) city.nameEn = dto.nameEn.trim();
+    if (dto.nameHi !== undefined) city.nameHi = dto.nameHi.trim();
+    if (dto.state !== undefined) city.state = dto.state?.trim() ?? '';
     if (dto.isActive !== undefined) city.isActive = dto.isActive;
     if (dto.sortOrder !== undefined) city.sortOrder = dto.sortOrder;
     return this.cityRepository.save(city);

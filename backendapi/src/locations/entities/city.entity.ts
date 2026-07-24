@@ -1,5 +1,6 @@
 import { Column, Entity, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../common/entities/base.entity';
+import { Booking } from '../../bookings/entities/booking.entity';
 
 @Entity('cities')
 export class City extends BaseEntity {
@@ -18,15 +19,15 @@ export class City extends BaseEntity {
   @Column({ default: 0 })
   sortOrder: number;
 
-  @OneToMany('User', (user: any) => user.city)
-  users?: any[];
+  @OneToMany('User', 'city' as never)
+  users?: never[];
 
-  @OneToMany('Provider', (provider: any) => provider.city)
-  providers?: any[];
+  @OneToMany('Provider', 'city' as never)
+  providers?: never[];
 
-  @OneToMany('JobRequest', (jr: any) => jr.city)
-  jobRequests?: any[];
+  @OneToMany('JobRequest', 'city' as never)
+  jobRequests?: never[];
 
-  @OneToMany('Booking', (booking: any) => booking.city)
-  bookings?: any[];
+  @OneToMany(() => Booking, (booking) => booking.city)
+  bookings?: Booking[];
 }
