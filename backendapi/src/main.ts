@@ -68,6 +68,11 @@ async function bootstrap() {
     bufferLogs: true,
   });
 
+  // Drain in-flight requests on SIGTERM. Without this, an ECS task stop or a
+  // rolling deploy kills requests mid-write — which can abort
+  // creditProviderWallet() between the balance update and the ledger entry.
+  app.enableShutdownHooks();
+
   // Use Pino logger
   app.useLogger(app.get(Logger));
 
@@ -166,10 +171,24 @@ async function bootstrap() {
 
   const isDev = process.env.NODE_ENV !== 'production';
 
+  // '*' must be handled explicitly: it is compared literally otherwise, which
+  // rejects every real origin. We reflect the request origin instead of sending
+  // a literal '*', because browsers forbid '*' together with credentials.
+  const allowAnyOrigin = allowedOrigins.includes('*');
+  if (allowAnyOrigin && !isDev) {
+    console.warn(
+      '[CORS] CORS_ALLOWED_ORIGINS="*" in production allows any origin to make ' +
+        'credentialed requests. Set explicit comma-separated origins before going live.',
+    );
+  }
+
   app.enableCors({
     origin: (origin, callback) => {
       // Allow requests with no origin (server-to-server, curl, etc.)
       if (!origin) return callback(null, true);
+
+      // Reflect the caller's origin when configured with '*'
+      if (allowAnyOrigin) return callback(null, true);
 
       // Allow explicitly listed origins
       if (allowedOrigins.includes(origin)) return callback(null, true);
@@ -253,6 +272,30 @@ async function bootstrap() {
     app.get(Logger).log('Redis is REQUIRED in this environment');
   }
   app.useWebSocketAdapter(new RedisIoAdapter(app, redisRequired));
+
+  // Production schema guard. TypeORM runs migrations on boot in production, but
+  // if no baseline migration exists it silently succeeds having created nothing
+  // and the app serves traffic against an empty database. Fail loudly instead.
+  if (process.env.NODE_ENV === 'production') {
+    const dataSource = app.get(DataSource);
+    const rows = (await dataSource.query(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
+    )) as Array<{ table_name: string }>;
+    const present = new Set(rows.map((r) => r.table_name));
+    const missing = ['users', 'bookings', 'payments', 'wallets'].filter(
+      (t) => !present.has(t),
+    );
+    if (missing.length > 0) {
+      app
+        .get(Logger)
+        .fatal(
+          `Database schema is missing core tables: ${missing.join(', ')}. ` +
+            `Migrations have not created the baseline schema — refusing to serve traffic. ` +
+            `Generate and run an initial migration before deploying.`,
+        );
+      process.exit(1);
+    }
+  }
 
   await app.listen(process.env.PORT ?? 3000);
 

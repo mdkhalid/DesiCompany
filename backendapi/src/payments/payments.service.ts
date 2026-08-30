@@ -7,7 +7,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan, IsNull, Not } from 'typeorm';
+import { DataSource, Repository, LessThan, IsNull, Not } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Booking } from '../bookings/entities/booking.entity';
 import { Payment } from './entities/payment.entity';
@@ -60,6 +60,7 @@ export class PaymentsService {
     private readonly softBlockService: SoftBlockService,
     private readonly platformFeesService: PlatformFeesService,
     private readonly accountsService: AccountsService,
+    private readonly dataSource: DataSource,
   ) {}
 
   async createOrderForSubscription(planId: string, userId: string) {
@@ -422,8 +423,47 @@ export class PaymentsService {
     }
   }
 
+  // Arbitrary but fixed advisory-lock id. Every ECS task runs this cron on the
+  // same schedule; without a cluster-wide lock, N tasks reconcile the same
+  // stuck payments concurrently and can double-credit the same provider wallet.
+  private static readonly RECONCILE_LOCK_KEY = 728401993;
+
   @Cron('0 */15 * * * *')
   async reconcileStuckPayments() {
+    // pg advisory locks are session-scoped, so acquire and release MUST happen
+    // on the same pooled connection. Hold a dedicated query runner for both.
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+
+    try {
+      const [row] = await queryRunner.query(
+        'SELECT pg_try_advisory_lock($1) AS acquired',
+        [PaymentsService.RECONCILE_LOCK_KEY],
+      );
+      if (row?.acquired !== true) {
+        this.logger.debug(
+          'Payment reconciliation already running on another instance — skipping',
+        );
+        return;
+      }
+
+      try {
+        await this.runReconciliation();
+      } finally {
+        await queryRunner.query('SELECT pg_advisory_unlock($1)', [
+          PaymentsService.RECONCILE_LOCK_KEY,
+        ]);
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Payment reconciliation could not start: ${(err as Error).message}`,
+      );
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  private async runReconciliation() {
     this.logger.log('Running payment reconciliation...');
 
     const stuckPayments = await this.paymentRepository.find({
@@ -696,67 +736,86 @@ export class PaymentsService {
     if (!booking) return;
 
     const payoutReference = `booking_${booking.id}_payment_${payment.id}`;
-    const existingPayout = await this.transactionRepository.findOne({
-      where: { reference: payoutReference },
-    });
-    if (existingPayout) {
-      this.logger.debug(
-        `Provider wallet already credited for payment ${payment.id}`,
-      );
-      return;
-    }
-
+    const commissionReference = `booking_${booking.id}_commission_${payment.id}`;
     const providerUserId = booking.provider.user.id;
-    let wallet = await this.walletRepository.findOne({
-      where: { user: { id: providerUserId } },
-    });
-    if (!wallet) {
-      wallet = this.walletRepository.create({
-        user: { id: providerUserId },
-        balance: 0,
-      });
-      wallet = await this.walletRepository.save(wallet);
-    }
-
     const providerAmount = Number(booking.providerAmount);
-    wallet.balance = Number(wallet.balance) + providerAmount;
-    await this.walletRepository.save(wallet);
 
-    const tx = this.transactionRepository.create({
-      wallet,
-      type: 'credit',
-      amount: providerAmount,
-      reference: payoutReference,
-      description: `Payout for booking #${booking.id}`,
-      source: TransactionSource.BOOKING_PAYOUT,
-      balanceAfter: Number(wallet.balance),
-    });
-    await this.transactionRepository.save(tx);
+    // This can be reached concurrently from three paths:
+    //   getPaymentStatus(), markCashReceived(), and reconcileStuckPayments()
+    // (the last runs on every ECS task). The old code did an unsynchronised
+    // read-modify-write on the wallet balance, so concurrent invocations both
+    // read the same balance and both added the payout — double crediting the
+    // provider. Everything below must happen in one transaction under a lock.
+    await this.dataSource.transaction(async (manager) => {
+      // Serialise on the payment row: it is unique per payment, so every
+      // concurrent caller for this payment queues here.
+      await manager.findOne(Payment, {
+        where: { id: payment.id },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    const commissionAmount = Number(booking.commissionAmount);
-    if (commissionAmount > 0) {
-      const commissionTx = this.transactionRepository.create({
+      // Re-check idempotency INSIDE the transaction. Checking outside is a
+      // TOCTOU race: two callers can both pass the check before either writes.
+      const existingPayout = await manager.findOne(Transaction, {
+        where: { reference: payoutReference },
+      });
+      if (existingPayout) {
+        this.logger.debug(
+          `Provider wallet already credited for payment ${payment.id}`,
+        );
+        return;
+      }
+
+      let wallet = await manager.findOne(Wallet, {
+        where: { user: { id: providerUserId } },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!wallet) {
+        wallet = manager.create(Wallet, {
+          user: { id: providerUserId },
+          balance: 0,
+        });
+        wallet = await manager.save(Wallet, wallet);
+      }
+
+      wallet.balance = Number(wallet.balance) + providerAmount;
+      await manager.save(Wallet, wallet);
+
+      const tx = manager.create(Transaction, {
         wallet,
-        type: 'debit',
-        amount: commissionAmount,
-        reference: `booking_${booking.id}_commission_${payment.id}`,
-        description: `Commission owed for booking #${booking.id}`,
-        source: TransactionSource.COMMISSION_OWED,
+        type: 'credit',
+        amount: providerAmount,
+        reference: payoutReference,
+        description: `Payout for booking #${booking.id}`,
+        source: TransactionSource.BOOKING_PAYOUT,
         balanceAfter: Number(wallet.balance),
       });
-      await this.transactionRepository.save(commissionTx);
+      await manager.save(Transaction, tx);
 
-      this.softBlockService
-        .checkAndBlockForProvider(providerUserId)
-        .catch((err) =>
-          this.logger.warn(
-            `Soft-block check failed: ${(err as Error).message}`,
-          ),
-        );
-    }
+      const commissionAmount = Number(booking.commissionAmount);
+      if (commissionAmount > 0) {
+        const commissionTx = manager.create(Transaction, {
+          wallet,
+          type: 'debit',
+          amount: commissionAmount,
+          reference: commissionReference,
+          description: `Commission owed for booking #${booking.id}`,
+          source: TransactionSource.COMMISSION_OWED,
+          balanceAfter: Number(wallet.balance),
+        });
+        await manager.save(Transaction, commissionTx);
 
-    try {
-      const gateway = payment.gateway || PaymentGatewayType.CASH;
+        this.softBlockService
+          .checkAndBlockForProvider(providerUserId)
+          .catch((err) =>
+            this.logger.warn(
+              `Soft-block check failed: ${(err as Error).message}`,
+            ),
+          );
+      }
+
+      try {
+        const gateway = payment.gateway || PaymentGatewayType.CASH;
       const gatewayAccount =
         gateway === PaymentGatewayType.RAZORPAY
           ? 'razorpay'
@@ -820,11 +879,12 @@ export class PaymentsService {
           });
         }
       }
-    } catch (err) {
-      this.logger.warn(
-        `Ledger posting failed for payment ${payment.id}: ${(err as Error).message}`,
-      );
-    }
+      } catch (err) {
+        this.logger.warn(
+          `Ledger posting failed for payment ${payment.id}: ${(err as Error).message}`,
+        );
+      }
+    });
   }
 
   private async createCashOrder(

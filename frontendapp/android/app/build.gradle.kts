@@ -33,7 +33,11 @@ android {
                 keyPropertiesFile.inputStream().use { keyProperties.load(it) }
                 keyAlias = keyProperties["keyAlias"] as String
                 keyPassword = keyProperties["keyPassword"] as String
-                storeFile = keyProperties["storeFile"]?.let { file(it as String) }
+                // Resolve against the android/ project root, not android/app/,
+                // because key.properties and the keystore both live there.
+                storeFile = keyProperties["storeFile"]?.let {
+                    rootProject.file(it as String)
+                }
                 storePassword = keyProperties["storePassword"] as String
             }
         }
@@ -46,11 +50,17 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (rootProject.file("key.properties").exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            // Fail loudly instead of silently signing with the debug key.
+            // A debug-signed release is rejected by the Play Store, and the
+            // debug keystore is public so such a build would be forgeable.
+            val keyPropertiesFile = rootProject.file("key.properties")
+            if (!keyPropertiesFile.exists()) {
+                throw GradleException(
+                    "Missing android/key.properties — cannot build a signed release. " +
+                        "Create it from the template in docs and point storeFile at your upload keystore."
+                )
             }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }

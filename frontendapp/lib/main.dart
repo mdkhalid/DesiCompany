@@ -10,14 +10,10 @@ import 'services/error_handler.dart';
 import 'screens/splash_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/app_shell.dart';
-import 'screens/admin_home_screen.dart';
-import 'screens/admin_bookings_screen.dart';
-import 'screens/admin_reviews_screen.dart';
-import 'screens/admin_customer_feedbacks_screen.dart';
-import 'screens/admin_users_screen.dart';
-import 'screens/admin_kyc_screen.dart';
-import 'screens/admin_gateways_screen.dart';
-import 'screens/admin_revenue_screen.dart';
+
+// Admin surfaces intentionally live only in the web dashboard (adminweb).
+// Shipping them in the customer mobile app exposed KYC approval, user
+// management and payment-gateway credentials on any lost or stolen phone.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
@@ -109,14 +105,6 @@ class _DesiCompanyAppState extends State<DesiCompanyApp> {
               final initialIndex = args?['initialIndex'] as int? ?? 0;
               return AppShell(role: 'provider', initialIndex: initialIndex);
             },
-            '/admin-home': (_) => const AdminHomeScreen(),
-            '/admin-users': (_) => const AdminUsersScreen(),
-            '/admin-kyc': (_) => const AdminKycScreen(),
-            '/admin-gateways': (_) => const AdminGatewaysScreen(),
-            '/admin-bookings': (_) => const AdminBookingsScreen(),
-            '/admin-reviews': (_) => const AdminReviewsScreen(),
-            '/admin-customer-feedbacks': (_) => const AdminCustomerFeedbacksScreen(),
-            '/admin-revenue': (_) => const AdminRevenueScreen(),
           },
         ),
         );

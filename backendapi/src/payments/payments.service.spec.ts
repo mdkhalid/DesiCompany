@@ -65,7 +65,47 @@ describe('PaymentsService', () => {
   const mockPaymentSave = jest.fn();
   const mockWalletSave = jest.fn();
 
+  // Rows as the transaction callback will see them.
+  const txState: {
+    lockedPayment: Partial<Payment> | null;
+    existingTx: Partial<Transaction> | null;
+    wallet: Partial<Wallet> | null;
+  } = { lockedPayment: null, existingTx: null, wallet: null };
+
+  const manager = {
+    findOne: jest.fn(),
+    save: jest.fn(),
+    create: jest.fn(),
+  };
+
+  const queryRunner = {
+    connect: jest.fn(),
+    query: jest.fn(),
+    release: jest.fn(),
+  };
+
+  const resetMocks = () => {
+    jest.clearAllMocks();
+    txState.lockedPayment = null;
+    txState.existingTx = null;
+    txState.wallet = null;
+    manager.findOne.mockImplementation(async (entity: unknown) => {
+      if (entity === Payment) return txState.lockedPayment;
+      if (entity === Transaction) return txState.existingTx;
+      if (entity === Wallet) return txState.wallet;
+      return null;
+    });
+    manager.save.mockImplementation(
+      async (_e: unknown, row?: unknown) => (row ?? {}) as never,
+    );
+    manager.create.mockImplementation((_e: unknown, data: unknown) => ({
+      ...(data as object),
+    }));
+    queryRunner.query.mockImplementation(async () => [{ acquired: true }]);
+  };
+
   beforeEach(async () => {
+    resetMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PaymentsService,
@@ -109,7 +149,12 @@ describe('PaymentsService', () => {
         },
         {
           provide: DataSource,
-          useValue: { transaction: jest.fn() },
+          useValue: {
+            transaction: jest.fn((cb: (m: typeof manager) => unknown) =>
+              cb(manager),
+            ),
+            createQueryRunner: jest.fn(() => queryRunner),
+          },
         },
         {
           provide: SoftBlockService,
@@ -403,7 +448,38 @@ describe('PaymentsService', () => {
       );
 
       expect(result.status).toBe(PaymentStatus.SUCCESS);
-      expect(mockWalletSave).toHaveBeenCalled();
+      // The credit now happens inside the payout transaction, via the
+      // transaction manager rather than the repository directly.
+      expect(manager.save).toHaveBeenCalledWith(
+        Wallet,
+        expect.objectContaining({ balance: 400 }),
+      );
+    });
+
+    it('does not credit the wallet twice for the same payment', async () => {
+      // Regression guard: concurrent creditProviderWallet() calls must not both
+      // add the payout. The idempotency check now runs inside the transaction.
+      const providerUserId = 'prov-user';
+      bookingRepo.findOne.mockResolvedValue({
+        id: 'booking-1',
+        provider: { user: { id: providerUserId } },
+        providerAmount: 400,
+      } as unknown as Booking);
+      txState.lockedPayment = { id: 'pay-cash' } as Partial<Payment>;
+      txState.existingTx = {
+        id: 'tx-existing',
+        reference: 'booking_booking-1_payment_pay-cash',
+      } as Partial<Transaction>;
+
+      await service.creditProviderWallet({
+        id: 'pay-cash',
+        booking: { id: 'booking-1' },
+      } as unknown as Payment);
+
+      const walletSaves = manager.save.mock.calls.filter(
+        (call) => call[0] === Wallet,
+      );
+      expect(walletSaves).toHaveLength(0);
     });
   });
 

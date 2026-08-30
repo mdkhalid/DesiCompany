@@ -26,7 +26,26 @@ export class WebhookService {
     rawBody: Buffer,
     signature: string | undefined,
   ): Promise<{ received: boolean; eventId?: string }> {
-    const gw = await this.paymentGatewayFactory.getByType(gateway);
+    let gw;
+    try {
+      gw = await this.paymentGatewayFactory.getByType(gateway);
+    } catch (err) {
+      // Fail closed. Throwing here would make the gateway retry forever, so
+      // report non-receipt and log the misconfiguration instead.
+      this.logger.error(
+        `Webhook rejected: ${gateway} is not configured — ${(err as Error).message}`,
+      );
+      return { received: false };
+    }
+
+    // Defense in depth: never trust a gateway instance that is not the one we
+    // asked for. A substituted gateway could accept an unsigned payload.
+    if (gw.getName() !== gateway) {
+      this.logger.error(
+        `Webhook gateway mismatch: requested '${gateway}' but resolved '${gw.getName()}'`,
+      );
+      return { received: false };
+    }
 
     const signatureValid = signature
       ? gw.verifyWebhookSignature(rawBody, signature)

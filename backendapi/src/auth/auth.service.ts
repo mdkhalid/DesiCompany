@@ -1,3 +1,4 @@
+import { randomInt } from 'crypto';
 import {
   Injectable,
   Logger,
@@ -261,6 +262,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid OTP');
     }
 
+    // Consume the OTP. Without this the same code stays valid for the whole
+    // TTL (300s), so a single intercepted code can be replayed repeatedly.
+    await this.otpStore.delete(verifyOtpDto.phone);
+
     const availableRoles: UserRole[] = [];
 
     if (user.customer || user.roles?.includes(UserRole.CUSTOMER)) {
@@ -517,7 +522,10 @@ export class AuthService {
   }
 
   private generateOtp(): string {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    // Math.random() is not cryptographically secure: its internal state can be
+    // recovered from a handful of outputs, letting an attacker predict future
+    // OTPs. randomInt() uses a CSPRNG.
+    return randomInt(100000, 1000000).toString();
   }
 
   private toUserResponse(user: User): Record<string, unknown> {

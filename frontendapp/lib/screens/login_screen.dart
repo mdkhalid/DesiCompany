@@ -61,9 +61,16 @@ class _LoginScreenState extends State<LoginScreen> {
       PushNotificationService.reconnect();
 
       if (response.user['role'] == 'admin') {
-        await AuthService.verifyOtp(phone, otp);
+        // Admin is not a supported role for the mobile app. Previously this
+        // dropped admins straight into admin_home, which exposed KYC approval,
+        // user management and payment-gateway credentials. Admins must use the
+        // web dashboard instead.
         if (!mounted) return;
-        Navigator.pushReplacementNamed(context, '/admin-home');
+        setState(() {
+          _error = loc.tr('admin_use_web_dashboard');
+          _loading = false;
+        });
+        return;
       } else {
         final user = User.fromJson(response.user);
         if (!mounted) return;

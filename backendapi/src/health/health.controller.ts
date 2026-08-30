@@ -1,7 +1,14 @@
-import { Controller, Get, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpException,
+  HttpStatus,
+  Res,
+} from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import Redis from 'ioredis';
+import type { Response } from 'express';
 import { CacheService } from '../common/cache.service';
 import { JobQueueService } from '../jobs/job-queue.service';
 
@@ -40,7 +47,7 @@ export class HealthController {
   }
 
   @Get()
-  async check() {
+  async check(@Res({ passthrough: true }) res: Response) {
     const checks = {
       status: 'ok',
       timestamp: new Date().toISOString(),
@@ -132,6 +139,12 @@ export class HealthController {
 
     if (hasError) {
       checks.status = 'error';
+      // Load balancers route on the HTTP status code, not the response body.
+      // Returning 200 here kept tasks with a dead database in rotation, so
+      // traffic was sent to instances that could not serve it.
+      // Note: use /health/live for liveness (always 200) and /health/ready for
+      // readiness — this deep check is for monitoring/alerting.
+      res.status(HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     return checks;

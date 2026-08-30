@@ -1,8 +1,19 @@
-# Release keystore configuration for Android
-# Generate a keystore: keytool -genkey -v -keystore release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias desicompany
-# Then fill in the values below and rename this file to key.properties
+# Release keystore configuration for Android.
+#
+# Copy to android/key.properties and fill in real values:
+#   cp android/key.properties.example android/key.properties
+#
+# key.properties is git-ignored and must NEVER be committed.
+#
+# Generate a new upload keystore with:
+#   keytool -genkeypair -v -keystore android/upload-keystore.jks \
+#     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# BACK UP BOTH THE KEYSTORE FILE AND THESE PASSWORDS.
+# If you lose the upload key you cannot publish further updates to an
+# existing Play Store listing. Keep them in a password manager or vault.
 
 storePassword=<your-store-password>
 keyPassword=<your-key-password>
-keyAlias=desicompany
-storeFile=<path-to-your-release-key.jks>
+keyAlias=upload
+storeFile=upload-keystore.jks

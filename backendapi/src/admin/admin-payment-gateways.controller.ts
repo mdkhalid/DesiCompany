@@ -16,11 +16,8 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { UserRole } from '../common/enums/user-role.enum';
 import { AdminPaymentGatewaysService } from './admin-payment-gateways.service';
-import type {
-  CreateGatewayInput,
-  UpdateGatewayInput,
-  MaskedGatewayResponse,
-} from './admin-payment-gateways.service';
+import type { MaskedGatewayResponse } from './admin-payment-gateways.service';
+import { CreateGatewayDto, UpdateGatewayDto } from '../payments/dto/admin-payment-gateway.dto';
 
 @Controller('admin/payment-gateways')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -43,7 +40,7 @@ export class AdminPaymentGatewaysController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(
-    @Body() body: CreateGatewayInput,
+    @Body() body: CreateGatewayDto,
   ): Promise<MaskedGatewayResponse> {
     return this.service.createGateway(body);
   }
@@ -51,7 +48,7 @@ export class AdminPaymentGatewaysController {
   @Patch(':id')
   async update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() body: UpdateGatewayInput,
+    @Body() body: UpdateGatewayDto,
   ): Promise<MaskedGatewayResponse> {
     return this.service.updateGateway(id, body);
   }

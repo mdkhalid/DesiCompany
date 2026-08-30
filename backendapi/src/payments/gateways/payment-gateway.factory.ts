@@ -76,16 +76,29 @@ export class PaymentGatewayFactory {
   }
 
   /**
-   * Returns a specific gateway by type. Falls back to CashGateway if no config
-   * exists for the requested type — supports graceful degradation during partial outages.
+   * Returns a specific gateway by type.
+   *
+   * Security note: this method must NEVER substitute a different gateway for the
+   * one requested. CashGateway.verifyWebhookSignature() returns true
+   * unconditionally, so silently falling back to it would let an attacker forge
+   * a "payment captured" webhook whenever the real gateway's config row is
+   * missing or deleted — and that path leads straight to creditProviderWallet().
    */
   async getByType(type: PaymentGatewayType): Promise<PaymentGateway> {
     const config = await this.configRepo.findOne({ where: { type } });
     if (!config) {
-      this.logger.warn(
-        `No config for gateway type '${type}' — falling back to CashGateway`,
+      // Cash is a legitimate off-platform gateway that holds no credentials,
+      // so it is the only type valid without a config row.
+      if (type === PaymentGatewayType.CASH) {
+        return new GATEWAY_CLASSES[PaymentGatewayType.CASH]({});
+      }
+      this.logger.error(
+        `No payment gateway config for type '${type}' — refusing to fall back to another gateway`,
       );
-      return new GATEWAY_CLASSES[PaymentGatewayType.CASH]({});
+      throw new Error(
+        `No payment gateway configuration found for type '${type}'. ` +
+          `Configure it in the admin panel before use.`,
+      );
     }
     return this.instantiate(config);
   }

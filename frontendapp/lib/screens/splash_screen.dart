@@ -102,8 +102,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     String route;
     if (isAuthenticated && role != null) {
       switch (role) {
+        // Admin is not a valid role for the mobile app. Send admins to the
+        // login screen rather than into admin surfaces — the web dashboard
+        // (adminweb) is the only supported admin client.
         case 'admin':
-          route = '/admin-home';
+          route = '/login';
           break;
         case 'provider':
           route = '/provider-home';

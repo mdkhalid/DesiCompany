@@ -25,6 +25,18 @@ export default function Refunds() {
       return;
     }
 
+    // Issuing a refund moves real money and cannot be undone from the UI.
+    // Every other destructive action in this dashboard prompts first.
+    const scope = amount ? `₹${parseFloat(amount).toFixed(2)}` : 'the full amount';
+    if (
+      !confirm(
+        `Refund ${scope} for payment ${paymentId.trim()}?\n\n` +
+          `This sends money back to the customer and cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
     try {
       setError(''); setResult(null); setSubmitting(true);
       const body: { paymentId: string; amount?: number; reason?: string } = { paymentId: paymentId.trim() };

@@ -28,6 +28,7 @@ class AppStrings {
       'wrong_number': '← Wrong number? Edit phone',
       'invalid_phone': 'Enter a valid 10-digit phone number',
       'enter_otp': 'Enter the OTP',
+      'admin_use_web_dashboard': 'Admin accounts can only be used on the web dashboard.',
       'required_field': 'This field is required',
       'budget_invalid': 'Min must be less than or equal to max',
 
@@ -483,6 +484,7 @@ class AppStrings {
       'wrong_number': '← गलत नंबर? फ़ोन बदलें',
       'invalid_phone': '10 अंकों का वैध फ़ोन नंबर दर्ज करें',
       'enter_otp': 'OTP दर्ज करें',
+      'admin_use_web_dashboard': 'व्यवस्थापक खाते का उपयोग केवल वेब डैशबोर्ड पर किया जा सकता है।',
       'required_field': 'यह फ़ील्ड आवश्यक है',
       'budget_invalid': 'न्यूनतम अधिकतम से कम या बराबर होना चाहिए',
 

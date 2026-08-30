@@ -35,7 +35,6 @@ frontendapp/flutter_*.log
 frontendapp/windows/
 frontendapp/linux/
 frontendapp/macos/
-frontendapp/ios/
 frontendapp/android/key.properties
 frontendapp/android/upload-keystore.jks
 adminweb/node_modules/
@@ -68,3 +67,6 @@ project_docs/CHAT_SCALE_IMPROVEMENTS.md
 project_docs/SCALE_ROADMAP.md
 project_docs/PARTITIONING_STRATEGY.md
 project_docs/QUEUE_CONSUMER_SCALING.md
+
+# Agent workspace state (per-machine, not project source)
+.workbuddy-ai/

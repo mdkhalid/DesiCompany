@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -20,6 +20,12 @@ function renderRefunds() {
 describe('Refunds Page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Issuing a refund is irreversible and now prompts for confirmation.
+    vi.stubGlobal('confirm', vi.fn(() => true));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it('renders the refunds form', () => {
@@ -80,5 +86,17 @@ describe('Refunds Page', () => {
         reason: 'Customer dissatisfied',
       });
     });
+  });
+
+  it('does not call the API when confirmation is declined', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('confirm', vi.fn(() => false));
+
+    renderRefunds();
+
+    await user.type(screen.getByPlaceholderText('Payment ID'), 'pay_789');
+    await user.click(screen.getByText('Process Refund'));
+
+    expect(mockApi.post).not.toHaveBeenCalled();
   });
 });

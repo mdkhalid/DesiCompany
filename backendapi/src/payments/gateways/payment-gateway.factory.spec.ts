@@ -131,9 +131,18 @@ describe('PaymentGatewayFactory', () => {
   });
 
   describe('getByType()', () => {
-    it('5 — no row for type → returns CashGateway', async () => {
+    it('5 — no row for a real gateway type → throws instead of falling back to Cash', async () => {
+      // Regression guard: falling back to CashGateway here would let an attacker
+      // forge unsigned webhooks (CashGateway.verifyWebhookSignature() === true).
       mockRepo.findOne.mockResolvedValue(null);
-      const gateway = await factory.getByType(PaymentGatewayType.RAZORPAY);
+      await expect(
+        factory.getByType(PaymentGatewayType.RAZORPAY),
+      ).rejects.toThrow(/No payment gateway configuration found/);
+    });
+
+    it('5b — no row for CASH → returns CashGateway (legitimate, needs no credentials)', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+      const gateway = await factory.getByType(PaymentGatewayType.CASH);
       expect(gateway).toBeInstanceOf(CashGateway);
     });
 
