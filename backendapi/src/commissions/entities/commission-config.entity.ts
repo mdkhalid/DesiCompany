@@ -10,7 +10,11 @@ export class CommissionConfig extends BaseEntity {
   @Column({ nullable: true })
   scopeId: string;
 
-  @Column({ default: CommissionType.PERCENTAGE })
+  @Column({
+    type: 'enum',
+    enum: CommissionType,
+    default: CommissionType.PERCENTAGE,
+  })
   type: CommissionType;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })

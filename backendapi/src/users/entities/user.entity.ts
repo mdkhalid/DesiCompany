@@ -14,13 +14,13 @@ export class User extends BaseEntity {
   @Column({ nullable: true })
   email: string;
 
-  @Column()
+  @Column({ type: 'enum', enum: UserRole })
   role: UserRole;
 
   @Column('text', { array: true, default: [] })
   roles: UserRole[];
 
-  @Column({ default: UserStatus.ACTIVE })
+  @Column({ type: 'enum', enum: UserStatus, default: UserStatus.ACTIVE })
   status: UserStatus;
 
   @Column({ nullable: true })

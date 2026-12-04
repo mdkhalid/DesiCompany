@@ -9,7 +9,11 @@ export const databaseConfig = (): TypeOrmModuleOptions => ({
   database: process.env.DB_NAME,
   entities: [__dirname + '/../**/*.entity{.ts,.js}'],
   migrations: [__dirname + '/../database/migrations/*{.ts,.js}'],
-  synchronize: process.env.NODE_ENV === 'development',
+  // E2E tests run against a throwaway database with no baseline migration
+  // (migrations only cover platform-fee tables), so the schema must be built
+  // from entity metadata. Production never synchronizes.
+  synchronize:
+    process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test',
   migrationsRun: process.env.NODE_ENV === 'production',
   logging: process.env.NODE_ENV !== 'production',
   extra: {

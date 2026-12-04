@@ -46,7 +46,11 @@ export class Booking extends BaseEntity {
   @JoinColumn({ name: 'city_id' })
   city?: City;
 
-  @Column({ default: BookingStatus.REQUESTED })
+  @Column({
+    type: 'enum',
+    enum: BookingStatus,
+    default: BookingStatus.REQUESTED,
+  })
   @Index()
   status: BookingStatus;
 

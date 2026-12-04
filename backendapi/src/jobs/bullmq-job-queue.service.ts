@@ -1,16 +1,32 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { JobType, JobPayload, JobOptions, QueueLike } from './constants';
 import { JOB_QUEUE } from './constants.provider';
 
 @Injectable()
-export class BullMQJobQueue implements OnModuleInit, QueueLike {
+export class BullMQJobQueue
+  implements OnModuleInit, OnModuleDestroy, QueueLike
+{
   private readonly logger = new Logger(BullMQJobQueue.name);
   private queue: Queue | null = null;
 
   constructor() {}
 
   onModuleInit() {
+    // JobsModule only routes work here in worker mode; this provider is also
+    // instantiated outside it, and opening a Redis connection there is a leak.
+    if (
+      process.env.WORKER_MODE !== 'true' ||
+      process.env.REDIS_REQUIRED !== 'true'
+    ) {
+      return;
+    }
+
     try {
       this.queue = new Queue(JOB_QUEUE, {
         connection: {
@@ -33,6 +49,9 @@ export class BullMQJobQueue implements OnModuleInit, QueueLike {
           },
         },
       });
+      this.queue.on('error', (err) =>
+        this.logger.warn(`BullMQ queue error: ${err.message}`),
+      );
       this.logger.log('BullMQ job queue initialized');
     } catch {
       this.logger.warn('BullMQ initialization failed: queue is unavailable');
@@ -86,5 +105,9 @@ export class BullMQJobQueue implements OnModuleInit, QueueLike {
       await this.queue.close();
       this.queue = null;
     }
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.close();
   }
 }

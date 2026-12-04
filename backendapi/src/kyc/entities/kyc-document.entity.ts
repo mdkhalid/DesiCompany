@@ -17,7 +17,7 @@ export class KycDocument extends BaseEntity {
   @Column()
   documentUrl: string;
 
-  @Column({ default: KycStatus.PENDING })
+  @Column({ type: 'enum', enum: KycStatus, default: KycStatus.PENDING })
   status: KycStatus;
 
   @Column({ type: 'text', nullable: true })

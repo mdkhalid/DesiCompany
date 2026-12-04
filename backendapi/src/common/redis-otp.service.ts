@@ -1,9 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import Redis from 'ioredis';
 import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
-export class OtpStoreService {
+export class OtpStoreService implements OnModuleDestroy {
   private readonly logger = new Logger(OtpStoreService.name);
   private redis: Redis | null = null;
   private readonly fallbackMap = new Map<
@@ -90,5 +90,16 @@ export class OtpStoreService {
 
   isConnected(): boolean {
     return this.redis !== null;
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    const client = this.redis;
+    this.redis = null;
+    if (!client) return;
+    try {
+      await client.quit();
+    } catch {
+      client.disconnect();
+    }
   }
 }

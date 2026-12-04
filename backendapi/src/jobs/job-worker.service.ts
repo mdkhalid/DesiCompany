@@ -55,10 +55,14 @@ export class JobWorker implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  onModuleDestroy() {
-    if (this.worker) {
-      this.worker.close().catch(() => {});
-      this.worker = null;
+  async onModuleDestroy(): Promise<void> {
+    const worker = this.worker;
+    this.worker = null;
+    if (!worker) return;
+    try {
+      await worker.close();
+    } catch {
+      // best-effort shutdown
     }
   }
 

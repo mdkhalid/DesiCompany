@@ -13,6 +13,9 @@ describe('AppController (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    // main.ts applies the prefix too; e2e apps are created directly so it has
+    // to be repeated here or every route resolves under the bare path.
+    app.setGlobalPrefix(process.env.API_PREFIX || '/api/v1');
     await app.init();
   });
 

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { MetricsService } from '../monitoring/metrics.service';
 import Redis from 'ioredis';
 
@@ -7,7 +7,7 @@ export interface CacheOptions {
 }
 
 @Injectable()
-export class CacheService {
+export class CacheService implements OnModuleDestroy {
   private readonly logger = new Logger(CacheService.name);
   private redis: Redis | null = null;
 
@@ -90,5 +90,16 @@ export class CacheService {
 
   isConnected(): boolean {
     return this.redis !== null;
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    const client = this.redis;
+    this.redis = null;
+    if (!client) return;
+    try {
+      await client.quit();
+    } catch {
+      client.disconnect();
+    }
   }
 }

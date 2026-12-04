@@ -15,7 +15,11 @@ export class ServiceCategory extends BaseEntity {
   @Column({ nullable: true })
   icon: string;
 
-  @Column({ default: CommissionType.PERCENTAGE })
+  @Column({
+    type: 'enum',
+    enum: CommissionType,
+    default: CommissionType.PERCENTAGE,
+  })
   commissionType: CommissionType;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 10 })

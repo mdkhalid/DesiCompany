@@ -6,13 +6,7 @@ import { AppModule } from './../src/app.module';
 import { DataSource } from 'typeorm';
 import { ServiceCategory } from '../src/services/entities/service-category.entity';
 import { CommissionType } from '../src/common/enums/commission-type.enum';
-import { User } from '../src/users/entities/user.entity';
-import { Customer } from '../src/users/entities/customer.entity';
-import { Provider } from '../src/users/entities/provider.entity';
-import { JobRequest } from '../src/quotes/entities/job-request.entity';
-import { Quote } from '../src/quotes/entities/quote.entity';
-import { Booking } from '../src/bookings/entities/booking.entity';
-import { Message } from '../src/chat/entities/message.entity';
+import { resetDatabase } from './reset-database';
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return */
 
@@ -45,6 +39,7 @@ describe('Complete Flow: Job Posting → Quote → Booking → Chat → Status (
     await app.init();
 
     dataSource = app.get(DataSource);
+    await resetDatabase(dataSource);
 
     const categoryRepo = dataSource.getRepository(ServiceCategory);
     const category = categoryRepo.create({
@@ -59,20 +54,9 @@ describe('Complete Flow: Job Posting → Quote → Booking → Chat → Status (
   });
 
   afterAll(async () => {
-    const repos = [
-      Message,
-      Booking,
-      Quote,
-      JobRequest,
-      Provider,
-      Customer,
-      User,
-      ServiceCategory,
-    ];
-    for (const entity of repos) {
-      await dataSource.getRepository(entity).delete({});
-    }
-    await app.close();
+    // If boot failed there is nothing to clean up; don't mask the real error.
+    if (dataSource) await resetDatabase(dataSource);
+    if (app) await app.close();
   });
 
   it('Customer requests OTP and registers', async () => {
@@ -167,7 +151,9 @@ describe('Complete Flow: Job Posting → Quote → Booking → Chat → Status (
       .expect(201);
 
     bookingId = res.body.id;
-    expect(res.body.status).toBe('requested');
+    // Accepting a quote is itself the provider's acceptance, so the booking
+    // starts life in the accepted state.
+    expect(res.body.status).toBe('accepted');
     expect(res.body.totalAmount).toBeDefined();
     expect(res.body.customer).toBeDefined();
     expect(res.body.provider).toBeDefined();
@@ -218,14 +204,12 @@ describe('Complete Flow: Job Posting → Quote → Booking → Chat → Status (
     ).toBe(true);
   });
 
-  it('Provider accepts the booking', async () => {
-    const res = await request(app.getHttpServer())
+  it('Rejects accepting a booking that is already accepted', async () => {
+    await request(app.getHttpServer())
       .patch(`/api/v1/bookings/${bookingId}/status`)
       .set('Authorization', `Bearer ${providerToken}`)
       .send({ status: 'accepted' })
-      .expect(200);
-
-    expect(res.body.status).toBe('accepted');
+      .expect(400);
   });
 
   it('Provider marks on the way', async () => {

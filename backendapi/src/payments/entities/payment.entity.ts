@@ -19,10 +19,10 @@ export class Payment extends BaseEntity {
   @Column({ nullable: true, name: 'purpose_id' })
   purposeId: string;
 
-  @Column()
+  @Column({ type: 'enum', enum: PaymentMethod })
   method: PaymentMethod;
 
-  @Column({ default: PaymentStatus.PENDING })
+  @Column({ type: 'enum', enum: PaymentStatus, default: PaymentStatus.PENDING })
   @Index()
   status: PaymentStatus;
 
