@@ -4,6 +4,25 @@
 
 ---
 
+## 2026-12-04 — Gate measurement
+
+Re-run from a clean tree on this commit (`107a8be`). Every number below is from an actual run.
+
+| Gate | Result |
+|------|--------|
+| Backend typecheck (`npx tsc --noEmit`) | clean |
+| Backend tests | **695 / 695** pass, 68 suites, 12.6s |
+| Admin web tests (vitest) | **133 / 133** pass, 23 files |
+| Admin web build (`tsc -b && vite build`) | clean, 13.7s, largest chunk 267 kB (gzip 67 kB) |
+| Flutter tests | **65 / 65** pass, 6 files |
+| Flutter analyze | 2 `info`-level lints only (`prefer_const_constructors`, deprecated `value` in `provider_services_screen.dart`), 0 errors/warnings |
+| Backend e2e | **not run** — needs a clean Postgres + Redis, which the local `DB_PASSWORD` mismatch blocks |
+
+Code size (excluding tests): backend 339 files / 30,931 LOC, Flutter 65 files / 24,708 LOC,
+admin web 32 files / 6,283 LOC — **~62k LOC total**.
+
+---
+
 ## 2026-12-04 — Snapshot
 
 ### Verdict
@@ -34,7 +53,8 @@ empty database.
    Redis-required OTP, DB TLS verification.
 3. P1 mobile release polish — real app icon, Sentry DSN, request timeouts,
    cleartext dev-IP removal.
-4. Flutter test coverage — still model-only; screen/service/provider tests are the gap.
+4. Flutter test coverage — thin. 6 test files / 1,017 test LOC against 65 lib files; only
+   `profile_selection_test.dart` and `widget_test.dart` touch a screen. No service or provider tests.
 
 ### Notes
 
