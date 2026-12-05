@@ -409,7 +409,7 @@ class _ServiceFormDialogState extends State<_ServiceFormDialog> {
     'HOURLY':      _ModelConfig('pricing_model_hourly',      Icons.schedule,       _hourlyCtrl),
     'DAILY':       _ModelConfig('pricing_model_daily',       Icons.calendar_today, _dailyCtrl),
     'PER_UNIT':    _ModelConfig('pricing_model_per_unit',    Icons.square_foot,    _unitCtrl),
-    'QUOTE_BASED': _ModelConfig('pricing_model_quote_based', Icons.request_quote,  null),
+    'QUOTE_BASED': const _ModelConfig('pricing_model_quote_based', Icons.request_quote, null),
   };
 
   // Maps model key -> API body field name.
@@ -719,7 +719,7 @@ class _ServiceFormDialogState extends State<_ServiceFormDialog> {
             // Only shown when the category supports more than one model.
             if (_allowedModels.length > 1) ...[
               DropdownButtonFormField<String>(
-                value: _selectedPricingModel,
+                initialValue: _selectedPricingModel,
                 decoration: InputDecoration(
                   labelText: loc.tr('pricing_model'),
                   prefixIcon: const Icon(Icons.category, color: AppTheme.primary),
