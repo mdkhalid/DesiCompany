@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-12-05 — Feature completion pass
+
+Working through the features that existed only as APIs or as stubs.
+
+### 1. Admin UI for API-only features — done
+
+Disputes, Support Tickets and Verification Videos had working backend endpoints but no
+screen, so nothing could actually be actioned.
+
+| Page | Route | What it does |
+|------|-------|--------------|
+| `Disputes.tsx` | `/disputes` | Lists disputes, filters by status, resolves/dismisses with mandatory 10-char notes; shows open-case count and existing resolutions |
+| `SupportTickets.tsx` | `/support-tickets` | Ticket list (defaults to open), detail drawer with message thread, admin reply, status changes and resolution notes |
+| `VerificationVideos.tsx` | `/verification-videos` | Pending videos with inline playback, approve/reject with required rejection reason |
+
+Each page has loading / error+retry / empty states, `role="dialog"` modals for accessibility,
+and a test file. **18 new tests** (6 per page); admin web suite is now **151 tests**.
+
+Still API-only and not in scope of this pass: Activity Logs, Loyalty, Referral views.
+
+---
+
 ## 2026-12-04 — Gate measurement
 
 Re-run from a clean tree on this commit (`107a8be`). Every number below is from an actual run.

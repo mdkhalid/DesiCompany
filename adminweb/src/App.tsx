@@ -20,6 +20,9 @@ const Reviews = lazy(() => import('./pages/Reviews'));
 const CustomerFeedback = lazy(() => import('./pages/CustomerFeedback'));
 const Advertisements = lazy(() => import('./pages/Advertisements'));
 const Grievances = lazy(() => import('./pages/Grievances'));
+const Disputes = lazy(() => import('./pages/Disputes'));
+const SupportTickets = lazy(() => import('./pages/SupportTickets'));
+const VerificationVideos = lazy(() => import('./pages/VerificationVideos'));
 const ErrorLogs = lazy(() => import('./pages/ErrorLogs'));
 const Observability = lazy(() => import('./pages/Observability'));
 
@@ -74,6 +77,9 @@ export default function App() {
           <Route path="/customer-feedback" element={<ProtectedRoute><Layout><CustomerFeedback /></Layout></ProtectedRoute>} />
           <Route path="/advertisements" element={<ProtectedRoute><Layout><Advertisements /></Layout></ProtectedRoute>} />
           <Route path="/grievances" element={<ProtectedRoute><Layout><Grievances /></Layout></ProtectedRoute>} />
+          <Route path="/disputes" element={<ProtectedRoute><Layout><Disputes /></Layout></ProtectedRoute>} />
+          <Route path="/support-tickets" element={<ProtectedRoute><Layout><SupportTickets /></Layout></ProtectedRoute>} />
+          <Route path="/verification-videos" element={<ProtectedRoute><Layout><VerificationVideos /></Layout></ProtectedRoute>} />
           <Route path="/error-logs" element={<ProtectedRoute><Layout><ErrorLogs /></Layout></ProtectedRoute>} />
           <Route path="/observability" element={<ProtectedRoute><Layout><Observability /></Layout></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><Layout><Settings /></Layout></ProtectedRoute>} />
