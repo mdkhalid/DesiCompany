@@ -8,7 +8,9 @@ services:
     restart: always
     environment:
       POSTGRES_USER: ${DB_USERNAME:-desicompany}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-desicompany123}
+      # No fallback: a missing password must fail the deploy, not boot a
+      # database with a publicly known credential.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
       POSTGRES_DB: ${DB_NAME:-desicompany}
     ports:
       - "${DB_PORT:-5432}:5432"
@@ -42,7 +44,11 @@ services:
       NODE_ENV: production
       DB_HOST: postgres
       DB_PORT: 5432
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
       REDIS_HOST: redis
+      # Required in production: OTP/cache would otherwise fall back to
+      # per-process memory and break across multiple tasks.
+      REDIS_REQUIRED: "true"
     env_file:
       - ./backendapi/.env
     depends_on:

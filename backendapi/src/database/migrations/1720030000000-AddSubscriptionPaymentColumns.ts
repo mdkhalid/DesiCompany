@@ -5,74 +5,57 @@ export class AddSubscriptionPaymentColumns1720030000000 implements MigrationInte
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // 1. provider_subscription_plans — rename monthly_price → price, add durationMonths, extraDays
-    await queryRunner.renameColumn(
+    // The baseline migration (1700000000000-InitialSchema) already creates the
+    // post-rename schema, so every step here must tolerate an already-migrated
+    // database. ADD COLUMN IF NOT EXISTS makes this safe to re-run.
+    const plansTable = await queryRunner.getTable(
       'provider_subscription_plans',
-      'monthly_price',
-      'price',
     );
-    await queryRunner.addColumns('provider_subscription_plans', [
-      new TableColumn({
-        name: 'duration_months',
-        type: 'integer',
-        default: 1,
-      }),
-      new TableColumn({
-        name: 'extra_days',
-        type: 'integer',
-        default: 0,
-      }),
-    ]);
+    if (plansTable && plansTable.findColumnByName('monthly_price')) {
+      await queryRunner.renameColumn(
+        'provider_subscription_plans',
+        'monthly_price',
+        'price',
+      );
+    }
+    await queryRunner.query(
+      `ALTER TABLE "provider_subscription_plans" ADD COLUMN IF NOT EXISTS "duration_months" integer NOT NULL DEFAULT 1`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "provider_subscription_plans" ADD COLUMN IF NOT EXISTS "extra_days" integer NOT NULL DEFAULT 0`,
+    );
 
     // 2. provider_subscriptions — add payment & lifecycle columns
-    await queryRunner.addColumns('provider_subscriptions', [
-      new TableColumn({
-        name: 'amount_paid',
-        type: 'decimal',
-        precision: 10,
-        scale: 2,
-        default: 0,
-      }),
-      new TableColumn({
-        name: 'payment_id',
-        type: 'varchar',
-        isNullable: true,
-      }),
-      new TableColumn({
-        name: 'auto_renew',
-        type: 'boolean',
-        default: true,
-      }),
-      new TableColumn({
-        name: 'features_snapshot',
-        type: 'jsonb',
-        isNullable: true,
-      }),
-    ]);
+    await queryRunner.query(
+      `ALTER TABLE "provider_subscriptions" ADD COLUMN IF NOT EXISTS "amount_paid" numeric(10,2) NOT NULL DEFAULT 0`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "provider_subscriptions" ADD COLUMN IF NOT EXISTS "payment_id" character varying`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "provider_subscriptions" ADD COLUMN IF NOT EXISTS "auto_renew" boolean NOT NULL DEFAULT true`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "provider_subscriptions" ADD COLUMN IF NOT EXISTS "features_snapshot" jsonb`,
+    );
 
     // 3. customer_memberships — add payment & lifecycle columns
-    await queryRunner.addColumns('customer_memberships', [
-      new TableColumn({
-        name: 'amount_paid',
-        type: 'decimal',
-        precision: 10,
-        scale: 2,
-        default: 0,
-      }),
-      new TableColumn({
-        name: 'payment_id',
-        type: 'varchar',
-        isNullable: true,
-      }),
-      new TableColumn({
-        name: 'auto_renew',
-        type: 'boolean',
-        default: true,
-      }),
-    ]);
+    await queryRunner.query(
+      `ALTER TABLE "customer_memberships" ADD COLUMN IF NOT EXISTS "amount_paid" numeric(10,2) NOT NULL DEFAULT 0`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "customer_memberships" ADD COLUMN IF NOT EXISTS "payment_id" character varying`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "customer_memberships" ADD COLUMN IF NOT EXISTS "auto_renew" boolean NOT NULL DEFAULT true`,
+    );
 
     // 4. payments — make booking_id nullable, add purposeType, purposeId, metadata
+    // Skip the whole block when the target columns already exist (a
+    // baseline-built database). Re-dropping the booking_id foreign key there
+    // would leave the schema permanently drifted from the entities.
     const paymentsTable = await queryRunner.getTable('payments');
-    if (paymentsTable) {
+    if (paymentsTable && !paymentsTable.findColumnByName('purpose_type')) {
       const bookingFk = paymentsTable.foreignKeys.find(
         (fk) => fk.columnNames.indexOf('booking_id') !== -1,
       );
@@ -85,33 +68,25 @@ export class AddSubscriptionPaymentColumns1720030000000 implements MigrationInte
       if (bookingIndex && bookingIndex.name) {
         await queryRunner.dropIndex('payments', bookingIndex.name);
       }
+      await queryRunner.changeColumn(
+        'payments',
+        'booking_id',
+        new TableColumn({
+          name: 'booking_id',
+          type: 'uuid',
+          isNullable: true,
+        }),
+      );
+      await queryRunner.query(
+        `ALTER TABLE "payments" ADD COLUMN IF NOT EXISTS "purpose_type" character varying`,
+      );
+      await queryRunner.query(
+        `ALTER TABLE "payments" ADD COLUMN IF NOT EXISTS "purpose_id" character varying`,
+      );
+      await queryRunner.query(
+        `ALTER TABLE "payments" ADD COLUMN IF NOT EXISTS "metadata" jsonb`,
+      );
     }
-    await queryRunner.changeColumn(
-      'payments',
-      'booking_id',
-      new TableColumn({
-        name: 'booking_id',
-        type: 'uuid',
-        isNullable: true,
-      }),
-    );
-    await queryRunner.addColumns('payments', [
-      new TableColumn({
-        name: 'purpose_type',
-        type: 'varchar',
-        isNullable: true,
-      }),
-      new TableColumn({
-        name: 'purpose_id',
-        type: 'varchar',
-        isNullable: true,
-      }),
-      new TableColumn({
-        name: 'metadata',
-        type: 'jsonb',
-        isNullable: true,
-      }),
-    ]);
 
     // 5. Update seed configs to include chargeable flag
     await queryRunner.query(`

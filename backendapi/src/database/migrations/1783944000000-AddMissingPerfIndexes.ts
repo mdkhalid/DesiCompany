@@ -8,7 +8,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * included (earlier draft referenced columns such as `is_read` / `entity_type`
  * that do not exist on these tables, which made the migration fail).
  */
-export class AddMissingPerfIndexes20260713120000 implements MigrationInterface {
+export class AddMissingPerfIndexes1783944000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `CREATE INDEX IF NOT EXISTS "IDX_messages_sender_id" ON "messages" ("sender_id")`,

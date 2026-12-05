@@ -91,6 +91,10 @@ class ApiService {
   }
 
   /// Send a request, automatically refreshing the access token on 401 and retrying once.
+  /// Without a timeout a dropped connection leaves the Future pending forever,
+  /// so screens hang instead of showing an error.
+  static const Duration _requestTimeout = Duration(seconds: 20);
+
   static Future<http.Response> _sendWithRefresh(
     Future<http.Response> Function() send, {
     bool allowRefresh = true,
@@ -125,7 +129,9 @@ class ApiService {
 
   static Future<dynamic> get(String path) async {
     final res = await _sendWithRefresh(
-      () async => http.get(_uri(path), headers: await _headers()),
+      () async => http
+          .get(_uri(path), headers: await _headers())
+          .timeout(_requestTimeout),
     );
     if (res.statusCode == 304) return null;
     if (res.statusCode >= 400) throw _buildException(res);
@@ -134,11 +140,13 @@ class ApiService {
 
   static Future<dynamic> post(String path, {Map<String, dynamic>? body}) async {
     final res = await _sendWithRefresh(
-      () async => http.post(
-        _uri(path),
-        headers: await _headers(),
-        body: body != null ? jsonEncode(body) : null,
-      ),
+      () async => http
+          .post(
+            _uri(path),
+            headers: await _headers(),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(_requestTimeout),
       allowRefresh: !path.endsWith('/auth/refresh'),
     );
     if (res.statusCode >= 400) throw _buildException(res);
@@ -147,11 +155,13 @@ class ApiService {
 
   static Future<dynamic> put(String path, {Map<String, dynamic>? body}) async {
     final res = await _sendWithRefresh(
-      () async => http.put(
-        _uri(path),
-        headers: await _headers(),
-        body: body != null ? jsonEncode(body) : null,
-      ),
+      () async => http
+          .put(
+            _uri(path),
+            headers: await _headers(),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(_requestTimeout),
     );
     if (res.statusCode >= 400) throw _buildException(res);
     return _decodeResponse(res);
@@ -160,11 +170,13 @@ class ApiService {
   static Future<dynamic> patch(String path,
       {Map<String, dynamic>? body}) async {
     final res = await _sendWithRefresh(
-      () async => http.patch(
-        _uri(path),
-        headers: await _headers(),
-        body: body != null ? jsonEncode(body) : null,
-      ),
+      () async => http
+          .patch(
+            _uri(path),
+            headers: await _headers(),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(_requestTimeout),
     );
     if (res.statusCode >= 400) throw _buildException(res);
     return _decodeResponse(res);
@@ -173,11 +185,13 @@ class ApiService {
   static Future<dynamic> delete(String path,
       {Map<String, dynamic>? body}) async {
     final res = await _sendWithRefresh(
-      () async => http.delete(
-        _uri(path),
-        headers: await _headers(),
-        body: body != null ? jsonEncode(body) : null,
-      ),
+      () async => http
+          .delete(
+            _uri(path),
+            headers: await _headers(),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(_requestTimeout),
     );
     if (res.statusCode >= 400) throw _buildException(res);
     return _decodeResponse(res);

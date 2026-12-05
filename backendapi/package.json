@@ -91,7 +91,7 @@
     "typescript-eslint": "^8.20.0"
   },
   "overrides": {
-    "multer": "2.2.0"
+    "multer": "2.5.0"
   },
   "jest": {
     "moduleFileExtensions": [

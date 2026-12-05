@@ -16,24 +16,25 @@ import 'screens/app_shell.dart';
 // management and payment-gateway credentials on any lost or stolen phone.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Initialize error handler (includes Sentry)
-  await ErrorHandler.initialize();
-  
-  // Initialize Hive cache
-  await CacheService.init();
-  
-  // Initialize push notifications
-  await PushNotificationService.initialize();
-  
-  final prefs = await SharedPreferences.getInstance();
-  final savedLanguage = prefs.getString('app_language') ?? 'en';
-  
-  runApp(
-    ProviderScope(
-      child: DesiCompanyApp(initialLanguage: savedLanguage),
-    ),
-  );
+
+  // Initialize error handler (includes Sentry). The app is started inside the
+  // Sentry zone so asynchronous errors are reported too.
+  await ErrorHandler.initialize(() async {
+    // Initialize Hive cache
+    await CacheService.init();
+
+    // Initialize push notifications
+    await PushNotificationService.initialize();
+
+    final prefs = await SharedPreferences.getInstance();
+    final savedLanguage = prefs.getString('app_language') ?? 'en';
+
+    runApp(
+      ProviderScope(
+        child: DesiCompanyApp(initialLanguage: savedLanguage),
+      ),
+    );
+  });
 }
 
 class DesiCompanyApp extends StatefulWidget {

@@ -42,7 +42,7 @@ describe('AuthService', () => {
   let customerRepo: MockRepo;
   let providerRepo: MockRepo;
   let revokedTokenRepo: MockRepo;
-  let jwtService: { sign: jest.Mock; verify: jest.Mock };
+  let jwtService: { sign: jest.Mock; verify: jest.Mock; decode: jest.Mock };
   let smsService: { sendOtp: jest.Mock };
   let otpStore: { set: jest.Mock; get: jest.Mock; delete: jest.Mock };
   let providerGraceService: { sendWelcome: jest.Mock };
@@ -52,14 +52,22 @@ describe('AuthService', () => {
     customerRepo = makeRepoMock();
     providerRepo = makeRepoMock();
     revokedTokenRepo = makeRepoMock();
-    jwtService = { sign: jest.fn().mockReturnValue('mock-token'), verify: jest.fn() };
+    jwtService = {
+      sign: jest.fn().mockReturnValue('mock-token'),
+      verify: jest.fn(),
+      decode: jest
+        .fn()
+        .mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 }),
+    };
     smsService = { sendOtp: jest.fn().mockResolvedValue(undefined) };
     otpStore = {
       set: jest.fn().mockResolvedValue(undefined),
       get: jest.fn(),
       delete: jest.fn().mockResolvedValue(undefined),
     };
-    providerGraceService = { sendWelcome: jest.fn().mockResolvedValue(undefined) };
+    providerGraceService = {
+      sendWelcome: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -67,7 +75,10 @@ describe('AuthService', () => {
         { provide: getRepositoryToken(User), useValue: userRepo },
         { provide: getRepositoryToken(Customer), useValue: customerRepo },
         { provide: getRepositoryToken(Provider), useValue: providerRepo },
-        { provide: getRepositoryToken(RevokedToken), useValue: revokedTokenRepo },
+        {
+          provide: getRepositoryToken(RevokedToken),
+          useValue: revokedTokenRepo,
+        },
         { provide: JwtService, useValue: jwtService },
         { provide: SmsService, useValue: smsService },
         { provide: OtpStoreService, useValue: otpStore },
@@ -148,7 +159,11 @@ describe('AuthService', () => {
 
     it('should register a new customer successfully', async () => {
       otpStore.get.mockResolvedValue('123456');
-      const savedUser = { id: 'new-user', phone: '9876543210', role: UserRole.CUSTOMER };
+      const savedUser = {
+        id: 'new-user',
+        phone: '9876543210',
+        role: UserRole.CUSTOMER,
+      };
       userRepo.findOne
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(savedUser);
@@ -169,7 +184,11 @@ describe('AuthService', () => {
 
     it('should register a new provider and send grace welcome', async () => {
       otpStore.get.mockResolvedValue('123456');
-      const savedUser = { id: 'prov-user', phone: '9876543211', role: UserRole.PROVIDER };
+      const savedUser = {
+        id: 'prov-user',
+        phone: '9876543211',
+        role: UserRole.PROVIDER,
+      };
       userRepo.findOne
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce(savedUser);
@@ -243,7 +262,10 @@ describe('AuthService', () => {
       userRepo.findOne.mockResolvedValue(user);
       otpStore.get.mockResolvedValue('123456');
 
-      const result = await service.login({ phone: '9876543210', otp: '123456' });
+      const result = await service.login({
+        phone: '9876543210',
+        otp: '123456',
+      });
 
       expect(result.tokens).toBeDefined();
       expect(result.user).toBeDefined();
@@ -255,9 +277,9 @@ describe('AuthService', () => {
     it('should throw NotFoundException when user not found', async () => {
       userRepo.findOne.mockResolvedValue(null);
 
-      await expect(
-        service.switchRole('u1', UserRole.PROVIDER),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.switchRole('u1', UserRole.PROVIDER)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should throw BadRequestException when user does not have the role', async () => {
@@ -269,9 +291,9 @@ describe('AuthService', () => {
         provider: null,
       });
 
-      await expect(
-        service.switchRole('u1', UserRole.PROVIDER),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.switchRole('u1', UserRole.PROVIDER)).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should switch role successfully', async () => {
@@ -293,9 +315,9 @@ describe('AuthService', () => {
 
   describe('addRole', () => {
     it('should throw BadRequestException for non-customer/provider roles', async () => {
-      await expect(
-        service.addRole('u1', UserRole.ADMIN),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.addRole('u1', UserRole.ADMIN)).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should throw ConflictException when user already has the role', async () => {
@@ -306,9 +328,9 @@ describe('AuthService', () => {
         provider: null,
       });
 
-      await expect(
-        service.addRole('u1', UserRole.CUSTOMER),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.addRole('u1', UserRole.CUSTOMER)).rejects.toThrow(
+        ConflictException,
+      );
     });
 
     it('should add provider role to customer', async () => {
@@ -374,6 +396,10 @@ describe('AuthService', () => {
 
       const result = await service.refreshToken('valid-token');
       expect(result.tokens).toBeDefined();
+      // Rotation: the presented token must be recorded as revoked.
+      expect(revokedTokenRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ token: 'valid-token' }),
+      );
     });
   });
 });

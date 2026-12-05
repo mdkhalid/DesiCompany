@@ -1,5 +1,34 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 
+/**
+ * TLS options for the database connection.
+ *
+ * Verification is ON whenever a CA bundle is supplied (DB_SSL_CA, e.g. the
+ * Amazon RDS global bundle), and can be forced on/off with
+ * DB_SSL_REJECT_UNAUTHORIZED. Without either, the connection stays encrypted
+ * but does not verify the server certificate — which is vulnerable to a MITM on
+ * the database hop, so production logs a warning.
+ */
+function databaseSslOptions():
+  { rejectUnauthorized: boolean; ca?: string } | false {
+  if (process.env.DB_SSL !== 'true') return false;
+
+  // Allow PEM bundles passed through an env var with escaped newlines.
+  const ca = process.env.DB_SSL_CA?.replace(/\\n/g, '\n');
+  const rejectUnauthorized = process.env.DB_SSL_REJECT_UNAUTHORIZED
+    ? process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true'
+    : Boolean(ca);
+
+  if (process.env.NODE_ENV === 'production' && !rejectUnauthorized) {
+    console.warn(
+      '[DB] DB_SSL is on but certificate verification is OFF. Set DB_SSL_CA ' +
+        '(RDS CA bundle) and DB_SSL_REJECT_UNAUTHORIZED=true to verify the server.',
+    );
+  }
+
+  return { rejectUnauthorized, ...(ca ? { ca } : {}) };
+}
+
 export const databaseConfig = (): TypeOrmModuleOptions => ({
   type: 'postgres',
   host: process.env.DB_HOST,
@@ -25,7 +54,7 @@ export const databaseConfig = (): TypeOrmModuleOptions => ({
     ),
     ...(process.env.DB_SSL === 'true'
       ? {
-          ssl: { rejectUnauthorized: false },
+          ssl: databaseSslOptions(),
         }
       : {}),
   },
@@ -46,6 +75,11 @@ export const readReplicaConfig = (): TypeOrmModuleOptions | null => {
     synchronize: false,
     migrationsRun: false,
     logging: false,
+    ...(process.env.DB_SSL === 'true'
+      ? {
+          ssl: databaseSslOptions(),
+        }
+      : {}),
     extra: {
       max: parseInt(process.env.DB_READ_POOL_MAX || '40', 10),
       idleTimeoutMillis: parseInt(process.env.DB_IDLE_TIMEOUT || '30000', 10),

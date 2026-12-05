@@ -1,4 +1,4 @@
-import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
+import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddLocalityColumn1720040000000 implements MigrationInterface {
   name = 'AddLocalityColumn1720040000000';
@@ -6,42 +6,24 @@ export class AddLocalityColumn1720040000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Add a precise locality column (colony/sublocality, e.g. "Kanchan Kunj")
     // to both customers and providers, separate from the coarse `address`/`city`.
-    await queryRunner.addColumns('customers', [
-      new TableColumn({
-        name: 'locality',
-        type: 'varchar',
-        isNullable: true,
-      }),
-      new TableColumn({
-        name: 'landmark',
-        type: 'varchar',
-        isNullable: true,
-      }),
-    ]);
-    await queryRunner.addColumns('providers', [
-      new TableColumn({
-        name: 'locality',
-        type: 'varchar',
-        isNullable: true,
-      }),
-      new TableColumn({
-        name: 'landmark',
-        type: 'varchar',
-        isNullable: true,
-      }),
-    ]);
-    await queryRunner.addColumns('job_requests', [
-      new TableColumn({
-        name: 'locality',
-        type: 'varchar',
-        isNullable: true,
-      }),
-      new TableColumn({
-        name: 'city',
-        type: 'varchar',
-        isNullable: true,
-      }),
-    ]);
+    //
+    // The baseline migration (1700000000000-InitialSchema) already creates these
+    // columns from the entities. ADD COLUMN IF NOT EXISTS keeps this migration
+    // valid on both empty (baseline-built) and pre-baseline databases.
+    const addIfMissing = async (
+      table: string,
+      columns: string[],
+    ): Promise<void> => {
+      for (const column of columns) {
+        await queryRunner.query(
+          `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${column}" character varying`,
+        );
+      }
+    };
+
+    await addIfMissing('customers', ['locality', 'landmark']);
+    await addIfMissing('providers', ['locality', 'landmark']);
+    await addIfMissing('job_requests', ['locality', 'city']);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

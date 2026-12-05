@@ -101,3 +101,53 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+
+  migrations:
+    name: Migrations (clean database)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backendapi
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: desicompany
+          POSTGRES_PASSWORD: desicompany123
+          POSTGRES_DB: desicompany
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U desicompany -d desicompany"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DB_HOST: localhost
+      DB_PORT: 5433
+      DB_USERNAME: desicompany
+      DB_PASSWORD: desicompany123
+      DB_NAME: desicompany
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: backendapi/package-lock.json
+      - run: npm ci
+      # The unit/e2e suites run with NODE_ENV=test, where TypeORM synchronizes
+      # the schema from entities. That masks a missing baseline migration, so
+      # this job builds the schema from migrations alone and asserts the core
+      # tables exist.
+      - run: npm run migration:run
+      - name: Assert baseline schema and seeds exist
+        run: |
+          psql "postgresql://desicompany:desicompany123@localhost:5433/desicompany" -tAc \
+            "select count(*) from information_schema.tables where table_schema='public' and table_name in ('users','bookings','payments','wallets','notifications','platform_fee_configs');" \
+            | grep -qx 6
+          psql "postgresql://desicompany:desicompany123@localhost:5433/desicompany" -tAc \
+            "select count(*) from platform_fee_configs;" \
+            | grep -qx 9
+      # Re-running must be a no-op, not a duplicate-object error.
+      - run: npm run migration:run

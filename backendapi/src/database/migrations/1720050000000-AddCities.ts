@@ -47,16 +47,25 @@ export class AddCities1720050000000 implements MigrationInterface {
       await queryRunner.query(
         `CREATE INDEX IF NOT EXISTS "IDX_${table}_city_id" ON "${table}" (city_id)`,
       );
-      await queryRunner.createForeignKey(
-        table,
-        new TableForeignKey({
-          columnNames: ['city_id'],
-          referencedTableName: 'cities',
-          referencedColumnNames: ['id'],
-          onDelete: 'SET NULL',
-          name: `FK_${table}_city`,
-        }),
+      // The baseline migration (1700000000000-InitialSchema) already adds the
+      // city foreign key. Only add it when the column has no FK yet, otherwise
+      // a second duplicate constraint is created.
+      const tableMeta = await queryRunner.getTable(table);
+      const hasCityFk = tableMeta?.foreignKeys.some(
+        (fk) => fk.columnNames.length === 1 && fk.columnNames[0] === 'city_id',
       );
+      if (!hasCityFk) {
+        await queryRunner.createForeignKey(
+          table,
+          new TableForeignKey({
+            columnNames: ['city_id'],
+            referencedTableName: 'cities',
+            referencedColumnNames: ['id'],
+            onDelete: 'SET NULL',
+            name: `FK_${table}_city`,
+          }),
+        );
+      }
     };
 
     await addNullableCityId('customers');

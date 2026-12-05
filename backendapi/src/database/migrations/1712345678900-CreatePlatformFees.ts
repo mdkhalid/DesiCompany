@@ -163,10 +163,13 @@ export class CreatePlatformFees1712345678900 implements MigrationInterface {
 
     for (const [configKey, configValue, description] of defaults) {
       await queryRunner.query(
+        // Explicit casts: without them Postgres deduces $1 as varchar for the
+        // insert target and text for the comparison, then aborts with
+        // "inconsistent types deduced for parameter $1".
         `INSERT INTO platform_fee_configs (id, config_key, config_value, is_active, description)
-         SELECT gen_random_uuid(), $1, $2::jsonb, true, $3
+         SELECT gen_random_uuid(), $1::varchar, $2::jsonb, true, $3::varchar
          WHERE NOT EXISTS (
-           SELECT 1 FROM platform_fee_configs WHERE config_key = $1
+           SELECT 1 FROM platform_fee_configs WHERE config_key = $1::varchar
          )`,
         [configKey, configValue, description],
       );

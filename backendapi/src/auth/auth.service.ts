@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 import { Customer } from '../users/entities/customer.entity';
 import { Provider } from '../users/entities/provider.entity';
@@ -63,6 +63,8 @@ interface JwtPayload {
   sub: string;
   phone: string;
   role: UserRole;
+  /** Present on signed tokens; used to bound revocation records. */
+  exp?: number;
 }
 
 @Injectable()
@@ -468,6 +470,11 @@ export class AuthService {
         throw new UnauthorizedException('User not found');
       }
 
+      // Rotate the refresh token: revoke the presented one before issuing a new
+      // pair. Without this, a stolen refresh token stayed valid for its whole
+      // lifetime even after the legitimate client had refreshed it.
+      await this.revokeRefreshToken(refreshToken, payload.exp);
+
       const tokens = this.generateTokens(user);
       return { tokens };
     } catch (error) {
@@ -484,19 +491,47 @@ export class AuthService {
         secret: process.env.JWT_REFRESH_SECRET,
       });
 
-      // Store revoked token with its expiry (7 days from now as fallback)
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-      const revoked = this.revokedTokenRepository.create({
-        token: refreshToken,
-        expiresAt,
-      });
-      await this.revokedTokenRepository.save(revoked);
+      const expiresAt = this.tokenExpiry(refreshToken);
+      await this.revokeRefreshToken(refreshToken, expiresAt.getTime() / 1000);
 
       return { message: 'Logged out successfully' };
     } catch {
       // Even if token is invalid, return success (client-side logout)
       return { message: 'Logged out successfully' };
     }
+  }
+
+  /**
+   * Records a refresh token as revoked until its own expiry. Expired rows are
+   * purged opportunistically so the table does not grow without bound.
+   */
+  private async revokeRefreshToken(
+    token: string,
+    expSeconds?: number,
+  ): Promise<void> {
+    const expiresAt = expSeconds
+      ? new Date(expSeconds * 1000)
+      : this.tokenExpiry(token);
+
+    await this.revokedTokenRepository.delete({
+      expiresAt: LessThan(new Date()),
+    });
+
+    const revoked = this.revokedTokenRepository.create({ token, expiresAt });
+    await this.revokedTokenRepository.save(revoked);
+  }
+
+  /** Falls back to the JWT's exp claim, then to the configured refresh TTL. */
+  private tokenExpiry(token: string): Date {
+    try {
+      const decoded = this.jwtService.decode<JwtPayload>(token);
+      if (decoded?.exp) {
+        return new Date(decoded.exp * 1000);
+      }
+    } catch {
+      // Fall through to the default TTL below.
+    }
+    return new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   }
 
   private generateTokens(user: User): AuthTokens {
