@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Provider } from '../users/entities/provider.entity';
 import { Booking } from '../bookings/entities/booking.entity';
 import { BookingStatus } from '../common/enums/booking-status.enum';
+
+const FAST_RESPONSE_THRESHOLD_MINUTES = 15;
+const FAST_RESPONSE_MIN_SAMPLES = 5;
 
 export enum BadgeType {
   TOP_RATED = 'top_rated',
@@ -50,10 +53,39 @@ export class BadgesService {
       badges.push(BadgeType.RELIABLE);
     }
 
-    // FAST_RESPONDER: placeholder logic (would need request timestamps)
-    // For now, grant to providers with good rating and recent activity
-    if (Number(provider.averageRating) >= 4.0 && totalBookings >= 10) {
-      badges.push(BadgeType.FAST_RESPONDER);
+    // FAST_RESPONDER: average acceptance time of 15 minutes or less across the
+    // last 20 accepted bookings, with at least 5 measured samples.
+    const respondedBookings = await this.bookingRepository.find({
+      where: {
+        provider: { id: providerId },
+        status: In([
+          BookingStatus.ACCEPTED,
+          BookingStatus.ON_THE_WAY,
+          BookingStatus.WORKING,
+          BookingStatus.COMPLETED,
+        ]),
+      },
+      order: { createdAt: 'DESC' },
+      take: 20,
+    });
+
+    const responseMinutes = respondedBookings
+      .filter((booking) => booking.acceptedAt)
+      .map(
+        (booking) =>
+          (new Date(booking.acceptedAt as Date).getTime() -
+            new Date(booking.createdAt).getTime()) /
+          60000,
+      )
+      .filter((minutes) => minutes >= 0);
+
+    if (responseMinutes.length >= FAST_RESPONSE_MIN_SAMPLES) {
+      const averageMinutes =
+        responseMinutes.reduce((sum, minutes) => sum + minutes, 0) /
+        responseMinutes.length;
+      if (averageMinutes <= FAST_RESPONSE_THRESHOLD_MINUTES) {
+        badges.push(BadgeType.FAST_RESPONDER);
+      }
     }
 
     return badges;
@@ -85,7 +117,7 @@ export class BadgesService {
       {
         type: BadgeType.FAST_RESPONDER,
         name: 'Fast Responder',
-        description: 'Responds to bookings quickly',
+        description: 'Accepts bookings in 15 minutes or less on average',
         icon: 'bolt',
         color: '#FFA500',
       },

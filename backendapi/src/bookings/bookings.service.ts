@@ -251,6 +251,9 @@ export class BookingsService {
     this.ensureBookingAccess(booking, userId, role);
 
     booking.status = dto.status;
+    if (dto.status === BookingStatus.ACCEPTED && !booking.acceptedAt) {
+      booking.acceptedAt = new Date();
+    }
     const saved = await this.bookingRepository.save(booking);
 
     await this.sendStatusNotification(saved, dto.status);

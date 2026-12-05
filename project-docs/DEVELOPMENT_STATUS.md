@@ -43,6 +43,18 @@ Now:
 True auto-charging needs Razorpay Subscriptions (mandates) or a saved-card flow, plus
 plan IDs created in the Razorpay dashboard — that is deferred until account access.
 
+### 3. FAST_RESPONDER badge — real response-time logic
+
+The badge was awarded for `rating >= 4.0 && totalBookings >= 10`, which had nothing
+to do with response speed.
+
+- `bookings.accepted_at` added (entity + migration `1784000000000-AddBookingAcceptedAt`),
+  set once on the first transition to `accepted`.
+- Badge now requires the **average acceptance time ≤ 15 minutes** across the 20 most
+  recent accepted-and-later bookings, with at least 5 measured samples.
+- Bookings never accepted are ignored; the migration was verified on a clean database
+  (all 15 migrations, column present).
+
 ---
 
 ## 2026-12-04 — Gate measurement

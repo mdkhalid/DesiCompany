@@ -8,6 +8,7 @@ import { BookingStatus } from '../common/enums/booking-status.enum';
 type MockRepo = {
   findOne: jest.Mock;
   count: jest.Mock;
+  find: jest.Mock;
 };
 
 describe('BadgesService', () => {
@@ -16,8 +17,12 @@ describe('BadgesService', () => {
   let bookingRepo: MockRepo;
 
   beforeEach(async () => {
-    providerRepo = { findOne: jest.fn(), count: jest.fn() };
-    bookingRepo = { findOne: jest.fn(), count: jest.fn() };
+    providerRepo = { findOne: jest.fn(), count: jest.fn(), find: jest.fn() };
+    bookingRepo = {
+      findOne: jest.fn(),
+      count: jest.fn(),
+      find: jest.fn().mockResolvedValue([]),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -88,17 +93,92 @@ describe('BadgesService', () => {
       expect(result).toContain(BadgeType.RELIABLE);
     });
 
-    it('should return FAST_RESPONDER for provider with 4+ rating and 10+ bookings', async () => {
-      providerRepo.findOne.mockResolvedValue({
-        averageRating: 4.2,
-        totalReviews: 10,
-      });
-      bookingRepo.count
-        .mockResolvedValueOnce(0) // completed
-        .mockResolvedValueOnce(15); // total
+    function acceptedBooking(responseMinutes: number, accepted = true) {
+      const createdAt = new Date('2026-12-01T10:00:00Z');
+      return {
+        createdAt,
+        acceptedAt: accepted
+          ? new Date(createdAt.getTime() + responseMinutes * 60_000)
+          : null,
+      };
+    }
+
+    it('returns FAST_RESPONDER when the average acceptance time is under 15 minutes', async () => {
+      providerRepo.findOne.mockResolvedValue({ averageRating: 4.2, totalReviews: 10 });
+      bookingRepo.count.mockResolvedValue(0);
+      bookingRepo.find.mockResolvedValue([
+        acceptedBooking(5),
+        acceptedBooking(10),
+        acceptedBooking(12),
+        acceptedBooking(14),
+        acceptedBooking(15),
+      ]);
 
       const result = await service.calculateProviderBadges('p1');
+
       expect(result).toContain(BadgeType.FAST_RESPONDER);
+    });
+
+    it('does not return FAST_RESPONDER when the average is over 15 minutes', async () => {
+      providerRepo.findOne.mockResolvedValue({ averageRating: 4.2, totalReviews: 10 });
+      bookingRepo.count.mockResolvedValue(0);
+      bookingRepo.find.mockResolvedValue([
+        acceptedBooking(30),
+        acceptedBooking(45),
+        acceptedBooking(60),
+        acceptedBooking(20),
+        acceptedBooking(90),
+      ]);
+
+      const result = await service.calculateProviderBadges('p1');
+
+      expect(result).not.toContain(BadgeType.FAST_RESPONDER);
+    });
+
+    it('does not return FAST_RESPONDER with fewer than 5 measured samples', async () => {
+      providerRepo.findOne.mockResolvedValue({ averageRating: 4.9, totalReviews: 30 });
+      bookingRepo.count.mockResolvedValue(0);
+      bookingRepo.find.mockResolvedValue([acceptedBooking(1), acceptedBooking(2), acceptedBooking(3)]);
+
+      const result = await service.calculateProviderBadges('p1');
+
+      expect(result).not.toContain(BadgeType.FAST_RESPONDER);
+    });
+
+    it('ignores bookings that were never accepted', async () => {
+      providerRepo.findOne.mockResolvedValue({ averageRating: 4.2, totalReviews: 10 });
+      bookingRepo.count.mockResolvedValue(0);
+      bookingRepo.find.mockResolvedValue([
+        acceptedBooking(5),
+        acceptedBooking(5),
+        acceptedBooking(5, false),
+        acceptedBooking(5, false),
+        acceptedBooking(5, false),
+      ]);
+
+      const result = await service.calculateProviderBadges('p1');
+
+      expect(result).not.toContain(BadgeType.FAST_RESPONDER);
+    });
+
+    it('queries only accepted-and-later bookings, most recent first', async () => {
+      providerRepo.findOne.mockResolvedValue({ averageRating: 4.0, totalReviews: 5 });
+      bookingRepo.count.mockResolvedValue(0);
+      bookingRepo.find.mockResolvedValue([]);
+
+      await service.calculateProviderBadges('p1');
+
+      expect(bookingRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({ order: { createdAt: 'DESC' }, take: 20 }),
+      );
+      expect(bookingRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            provider: { id: 'p1' },
+            status: expect.anything(),
+          }),
+        }),
+      );
     });
   });
 

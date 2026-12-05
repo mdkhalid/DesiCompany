@@ -57,6 +57,11 @@ export class Booking extends BaseEntity {
   @Column()
   scheduledDate: Date;
 
+  // Set the first time a provider accepts the booking. Used to measure
+  // response time for the FAST_RESPONDER badge.
+  @Column({ type: 'timestamp', nullable: true, name: 'accepted_at' })
+  acceptedAt?: Date | null;
+
   @Column({ nullable: true })
   description: string;
 
