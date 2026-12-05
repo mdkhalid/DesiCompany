@@ -14,6 +14,8 @@ import { Booking } from '../bookings/entities/booking.entity';
 import { ActivityLogsModule } from '../activity-logs/activity-logs.module';
 import { PublicFeesController } from './public-fees.controller';
 import { SubscriptionCronService } from './subscription-cron.service';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { PushNotificationsModule } from '../push-notifications/push-notifications.module';
 
 @Module({
   imports: [
@@ -30,6 +32,8 @@ import { SubscriptionCronService } from './subscription-cron.service';
       Booking,
     ]),
     ActivityLogsModule,
+    NotificationsModule,
+    PushNotificationsModule,
   ],
   controllers: [PublicFeesController],
   providers: [PlatformFeesService, SubscriptionCronService],

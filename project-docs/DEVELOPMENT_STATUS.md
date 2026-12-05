@@ -24,6 +24,25 @@ and a test file. **18 new tests** (6 per page); admin web suite is now **151 tes
 
 Still API-only and not in scope of this pass: Activity Logs, Loyalty, Referral views.
 
+### 2. Subscription renewals — fixed a revenue leak
+
+`subscription-cron.service.ts` was extending every plan whose `autoRenew` flag was set
+(the default) and writing `amountPaid = 0` — providers and members were renewing free,
+forever, with no charge attempted. There is no stored mandate, so automatic charging
+cannot be done yet.
+
+Now:
+
+- `processSubscriptionRenewals` / `processMembershipRenewals` became
+  `sendSubscriptionRenewalReminders` / `sendMembershipRenewalReminders`. They notify the
+  user with the plan name and price and **do not extend the plan**.
+- `expireSubscriptions` / `expireMemberships` load the rows before updating, so the user
+  gets an "expired" notification instead of silently losing benefits.
+- Notification failures are logged and never block the expiry update.
+
+True auto-charging needs Razorpay Subscriptions (mandates) or a saved-card flow, plus
+plan IDs created in the Razorpay dashboard — that is deferred until account access.
+
 ---
 
 ## 2026-12-04 — Gate measurement

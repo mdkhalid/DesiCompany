@@ -1248,7 +1248,7 @@ function RevenueTab() {
         <div className="bg-white p-6 rounded-xl shadow">
           <p className="text-sm text-gray-500 mb-1">Subscription Revenue</p>
           <p className="text-2xl font-bold text-blue-600">₹{(stats?.totalSubscriptionRevenue || 0).toLocaleString()}</p>
-          <p className="text-xs text-gray-400 mt-1">(Auto-billing coming soon)</p>
+          <p className="text-xs text-gray-400 mt-1">Renews manually — users are reminded a day before expiry</p>
         </div>
         <div className="bg-white p-6 rounded-xl shadow">
           <p className="text-sm text-gray-500 mb-1">Discounts Given</p>
