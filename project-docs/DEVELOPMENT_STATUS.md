@@ -77,6 +77,31 @@ honours `S3_ENDPOINT` (optional) and `S3_FORCE_PATH_STYLE`, and `.env.example` d
 `S3_BUCKET`, both variables, and the public/CDN URL. Also fixed the missing `S3_BUCKET`
 entry in the template.
 
+### Gate results after this pass
+
+| Gate | Result |
+|------|--------|
+| Backend `tsc --noEmit` | clean |
+| Backend tests | **702 / 702** (68 suites) |
+| Backend e2e (fresh Postgres + Redis) | **15 / 15** |
+| Backend migrations on a clean DB | 15 migrations, `bookings.accepted_at` present |
+| Admin web tests | **151 / 151** (26 files) |
+| Admin web build | clean |
+| Flutter analyze | 2 pre-existing `info` lints, 0 errors |
+| Flutter tests | **65 / 65** |
+
+### Still open (needs accounts, business input, or is deliberately deferred)
+
+| Item | Why it is not done |
+|------|--------------------|
+| Instant payout | Debits the wallet but never moves money: no payout gateway, bank-account capture, or approval queue. Needs RazorpayX (or similar) and bank KYC. |
+| GST-compliant invoices | `invoices.service.ts` still writes `GSTIN-PLACEHOLDER`. Needs the real GSTIN, invoice series and SAC codes. |
+| Real translation | `translation.service.ts` is a ~15-phrase lookup table. Needs a translation provider key. |
+| Auto-charging subscriptions | Requires Razorpay Subscriptions mandates and plan IDs in the dashboard; current behaviour is reminder + expiry. |
+| Stripe / cash gateways | Stub implementations; Razorpay is the only real gateway. Keep the others disabled. |
+| Activity Logs / Loyalty / Referral admin screens | APIs exist, no UI. Lower priority than disputes/tickets/videos. |
+| Mobile release | Default app icon, no adaptive icon, `1.0.0+1`, iOS signing needs an Apple account. |
+
 ---
 
 ## 2026-12-04 — Gate measurement
