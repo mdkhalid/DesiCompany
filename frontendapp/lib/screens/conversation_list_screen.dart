@@ -246,6 +246,20 @@ class _ConversationListScreenState extends State<ConversationListScreen>
       _loadConversations();
     });
 
+    // Surface server-sent socket errors instead of dropping them silently.
+    _socket!.on('error', (data) {
+      if (!mounted) return;
+      final message = data is Map ? data['message']?.toString() : null;
+      if (message == null || message.isEmpty) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    });
+
     _socket!.onConnectError((err) async {
       final msg = err.toString().toLowerCase();
       if (msg.contains('unauthorized') || msg.contains('invalid token') || msg.contains('jwt expired')) {
