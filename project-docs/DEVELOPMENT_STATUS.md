@@ -55,6 +55,28 @@ to do with response speed.
 - Bookings never accepted are ignored; the migration was verified on a clean database
   (all 15 migrations, column present).
 
+### 4. Chat history — newest messages first
+
+Both socket join handlers queried with `order: ASC` and a `take` cap, so a long
+conversation opened showing its **oldest** messages (100 for booking chat, 50 for direct)
+and recent messages could not be reached until the user paged backwards blind. They now
+fetch the newest page (`DESC` + cap) and reverse it for display; the existing REST paging
+(`page`/`limit`, `DESC` + skip) and the Flutter scroll-to-top loader already handle older
+messages, so no client change was needed.
+
+### 5. Socket error events on the conversation list
+
+The chat screen and notification socket service already surfaced server `error` events;
+`conversation_list_screen.dart` did not, so rate-limit and permission errors were dropped
+silently. Added a listener showing the server message in a SnackBar.
+
+### 6. S3-compatible storage endpoints
+
+`S3StorageProvider` only ever talked to AWS, despite claiming R2/Spaces support. It now
+honours `S3_ENDPOINT` (optional) and `S3_FORCE_PATH_STYLE`, and `.env.example` documents
+`S3_BUCKET`, both variables, and the public/CDN URL. Also fixed the missing `S3_BUCKET`
+entry in the template.
+
 ---
 
 ## 2026-12-04 — Gate measurement

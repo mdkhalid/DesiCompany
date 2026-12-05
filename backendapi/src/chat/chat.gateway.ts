@@ -593,12 +593,17 @@ export class ChatGateway
         );
       }
 
-      const messages = await this.messageRepository.find({
-        where: { booking: { id: payload.bookingId } },
-        relations: { sender: { customer: true, provider: true } },
-        order: { createdAt: 'ASC' },
-        take: 100,
-      });
+      // Newest 100, then flipped to chronological order for display. Used to be
+      // ASC + take(100), which handed the client the *oldest* messages of a long
+      // conversation and left the recent ones unreachable.
+      const messages = (
+        await this.messageRepository.find({
+          where: { booking: { id: payload.bookingId } },
+          relations: { sender: { customer: true, provider: true } },
+          order: { createdAt: 'DESC' },
+          take: 100,
+        })
+      ).reverse();
 
       // Filter system messages by targetRole so each user only sees messages meant for their role
       const userRole = client.data.user?.role;
@@ -1918,14 +1923,20 @@ export class ChatGateway
         );
       }
 
-      const messages = await this.directMessageRepository.find({
-        where: [
-          { customer: { id: customerEntity.id }, provider: { id: providerId } },
-        ],
-        relations: { sender: true },
-        order: { createdAt: 'ASC' },
-        take: 50,
-      });
+      // Newest 50, flipped to chronological order — same fix as handleJoin.
+      const messages = (
+        await this.directMessageRepository.find({
+          where: [
+            {
+              customer: { id: customerEntity.id },
+              provider: { id: providerId },
+            },
+          ],
+          relations: { sender: true },
+          order: { createdAt: 'DESC' },
+          take: 50,
+        })
+      ).reverse();
 
       client.emit('direct_chat_history', this.formatHistoryMessages(messages));
       this.server

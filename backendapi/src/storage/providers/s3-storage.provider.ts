@@ -25,6 +25,14 @@ export class S3StorageProvider implements StorageProvider {
 
   constructor(private readonly configService: ConfigService) {
     this.bucket = this.configService.getOrThrow<string>('S3_BUCKET');
+
+    // Optional custom endpoint for S3-compatible providers (Cloudflare R2,
+    // DigitalOcean Spaces, MinIO, Backblaze B2). Left unset, the SDK talks to
+    // AWS S3 directly.
+    const endpoint = this.configService.get<string>('S3_ENDPOINT');
+    const forcePathStyle =
+      this.configService.get<string>('S3_FORCE_PATH_STYLE') === 'true';
+
     this.client = new S3Client({
       region: this.configService.getOrThrow<string>('AWS_REGION'),
       credentials: {
@@ -33,7 +41,12 @@ export class S3StorageProvider implements StorageProvider {
           'AWS_SECRET_ACCESS_KEY',
         ),
       },
+      ...(endpoint ? { endpoint, forcePathStyle } : {}),
     });
+
+    if (endpoint) {
+      this.logger.log(`S3 provider using custom endpoint ${endpoint}`);
+    }
   }
 
   async upload(
