@@ -436,10 +436,12 @@ export class PaymentsService {
     await queryRunner.connect();
 
     try {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const [row] = await queryRunner.query(
         'SELECT pg_try_advisory_lock($1) AS acquired',
         [PaymentsService.RECONCILE_LOCK_KEY],
       );
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
       if (row?.acquired !== true) {
         this.logger.debug(
           'Payment reconciliation already running on another instance — skipping',
@@ -816,69 +818,69 @@ export class PaymentsService {
 
       try {
         const gateway = payment.gateway || PaymentGatewayType.CASH;
-      const gatewayAccount =
-        gateway === PaymentGatewayType.RAZORPAY
-          ? 'razorpay'
-          : gateway === PaymentGatewayType.STRIPE
-            ? 'stripe'
-            : 'cash-on-hand';
+        const gatewayAccount =
+          gateway === PaymentGatewayType.RAZORPAY
+            ? 'razorpay'
+            : gateway === PaymentGatewayType.STRIPE
+              ? 'stripe'
+              : 'cash-on-hand';
 
-      await this.accountsService.postEntry({
-        accountCode: gatewayAccount,
-        type: LedgerEntryType.CREDIT,
-        amount: Number(payment.amount),
-        reference: `payment_${payment.id}`,
-        description: `Payment received for booking #${booking.id}`,
-        bookingId: booking.id,
-        paymentId: payment.id,
-        providerId: providerUserId,
-        customerId: booking.customer?.user?.id,
-        metadata: { gateway, method: payment.method },
-      });
-
-      if (Number(booking.providerAmount) > 0) {
         await this.accountsService.postEntry({
-          accountCode: 'payout',
-          type: LedgerEntryType.DEBIT,
-          amount: Number(booking.providerAmount),
-          reference: `payout_${payment.id}`,
-          description: `Provider payout for booking #${booking.id}`,
-          bookingId: booking.id,
-          paymentId: payment.id,
-          providerId: providerUserId,
-          metadata: { bookingId: booking.id },
-        });
-      }
-
-      if (commissionAmount > 0) {
-        await this.accountsService.postEntry({
-          accountCode: 'commission',
+          accountCode: gatewayAccount,
           type: LedgerEntryType.CREDIT,
-          amount: commissionAmount,
-          reference: `commission_${booking.id}_${payment.id}`,
-          description: `Platform commission for booking #${booking.id}`,
+          amount: Number(payment.amount),
+          reference: `payment_${payment.id}`,
+          description: `Payment received for booking #${booking.id}`,
           bookingId: booking.id,
           paymentId: payment.id,
           providerId: providerUserId,
-          metadata: {
-            commissionType: booking.commissionWaived ? 'waived' : 'standard',
-          },
+          customerId: booking.customer?.user?.id,
+          metadata: { gateway, method: payment.method },
         });
 
-        if (!booking.commissionWaived) {
+        if (Number(booking.providerAmount) > 0) {
           await this.accountsService.postEntry({
-            accountCode: 'platform-revenue',
-            type: LedgerEntryType.CREDIT,
-            amount: commissionAmount,
-            reference: `revenue_${booking.id}_${payment.id}`,
-            description: `Platform revenue - booking #${booking.id}`,
+            accountCode: 'payout',
+            type: LedgerEntryType.DEBIT,
+            amount: Number(booking.providerAmount),
+            reference: `payout_${payment.id}`,
+            description: `Provider payout for booking #${booking.id}`,
             bookingId: booking.id,
             paymentId: payment.id,
             providerId: providerUserId,
-            metadata: { source: 'booking_commission' },
+            metadata: { bookingId: booking.id },
           });
         }
-      }
+
+        if (commissionAmount > 0) {
+          await this.accountsService.postEntry({
+            accountCode: 'commission',
+            type: LedgerEntryType.CREDIT,
+            amount: commissionAmount,
+            reference: `commission_${booking.id}_${payment.id}`,
+            description: `Platform commission for booking #${booking.id}`,
+            bookingId: booking.id,
+            paymentId: payment.id,
+            providerId: providerUserId,
+            metadata: {
+              commissionType: booking.commissionWaived ? 'waived' : 'standard',
+            },
+          });
+
+          if (!booking.commissionWaived) {
+            await this.accountsService.postEntry({
+              accountCode: 'platform-revenue',
+              type: LedgerEntryType.CREDIT,
+              amount: commissionAmount,
+              reference: `revenue_${booking.id}_${payment.id}`,
+              description: `Platform revenue - booking #${booking.id}`,
+              bookingId: booking.id,
+              paymentId: payment.id,
+              providerId: providerUserId,
+              metadata: { source: 'booking_commission' },
+            });
+          }
+        }
       } catch (err) {
         this.logger.warn(
           `Ledger posting failed for payment ${payment.id}: ${(err as Error).message}`,

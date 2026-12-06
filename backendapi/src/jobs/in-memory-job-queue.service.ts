@@ -25,7 +25,7 @@ export class InMemoryJobQueue implements QueueLike {
     if (this.queue.size === 0) return;
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const [id, job] = this.queue.entries().next().value;
-    this.queue.delete(id);
+    this.queue.delete(id as string);
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     const jobType = job.type as JobType;
     this.logger.debug(`Would process job ${id} (${jobType})`);

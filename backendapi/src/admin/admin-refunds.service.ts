@@ -112,9 +112,7 @@ export class AdminRefundsService {
             amount: Math.round(refundAmount * 100),
             reason: dto.reason || 'admin initiated refund',
           });
-          this.logger.log(
-            `Gateway refund processed: ${refundResult.refundId}`,
-          );
+          this.logger.log(`Gateway refund processed: ${refundResult.refundId}`);
         } catch (err) {
           this.logger.error(
             `Gateway refund failed for payment ${payment.id} — aborting, no wallet credit issued: ${(err as Error).message}`,

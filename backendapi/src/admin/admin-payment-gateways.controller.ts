@@ -17,7 +17,10 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { UserRole } from '../common/enums/user-role.enum';
 import { AdminPaymentGatewaysService } from './admin-payment-gateways.service';
 import type { MaskedGatewayResponse } from './admin-payment-gateways.service';
-import { CreateGatewayDto, UpdateGatewayDto } from '../payments/dto/admin-payment-gateway.dto';
+import {
+  CreateGatewayDto,
+  UpdateGatewayDto,
+} from '../payments/dto/admin-payment-gateway.dto';
 
 @Controller('admin/payment-gateways')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -39,9 +42,7 @@ export class AdminPaymentGatewaysController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async create(
-    @Body() body: CreateGatewayDto,
-  ): Promise<MaskedGatewayResponse> {
+  async create(@Body() body: CreateGatewayDto): Promise<MaskedGatewayResponse> {
     return this.service.createGateway(body);
   }
 

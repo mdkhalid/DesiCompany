@@ -176,7 +176,6 @@ export class CreatePlatformFees1712345678900 implements MigrationInterface {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP TABLE IF EXISTS promo_code_usages`);
     await queryRunner.query(`DROP TABLE IF EXISTS promo_codes`);

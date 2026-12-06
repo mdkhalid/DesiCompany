@@ -43,6 +43,7 @@ export class RedisIoAdapter extends IoAdapter {
 
       await Promise.all([pubClient.connect(), subClient.connect()]);
 
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       this.adapterConstructor = createAdapter(pubClient, subClient) as any;
       this.logger.log('[RedisIoAdapter] Connected to Redis successfully');
     } catch {
@@ -63,6 +64,7 @@ export class RedisIoAdapter extends IoAdapter {
     const server = super.createIOServer(port, options) as Server;
 
     if (this.adapterConstructor) {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
       server.adapter(this.adapterConstructor);
       return server;
     }

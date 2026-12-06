@@ -171,7 +171,7 @@ export class MetricsService implements OnModuleInit, OnModuleDestroy {
         const waiting = pool.waitingCount ?? 0;
         // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
         this.dbPoolConnections.set({ state: 'idle' }, idle);
-        this.dbPoolConnections.set({ state: 'waiting' }, waiting);
+        this.dbPoolConnections.set({ state: 'waiting' }, waiting as number);
         this.dbPoolConnections.set(
           { state: 'active' },
           Math.max(0, total - idle),

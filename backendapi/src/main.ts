@@ -278,9 +278,9 @@ async function bootstrap() {
   // and the app serves traffic against an empty database. Fail loudly instead.
   if (process.env.NODE_ENV === 'production') {
     const dataSource = app.get(DataSource);
-    const rows = (await dataSource.query(
+    const rows = await dataSource.query<Array<{ table_name: string }>>(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
-    )) as Array<{ table_name: string }>;
+    );
     const present = new Set(rows.map((r) => r.table_name));
     const missing = ['users', 'bookings', 'payments', 'wallets'].filter(
       (t) => !present.has(t),

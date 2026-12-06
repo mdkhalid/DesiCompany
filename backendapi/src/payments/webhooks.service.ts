@@ -40,7 +40,7 @@ export class WebhookService {
 
     // Defense in depth: never trust a gateway instance that is not the one we
     // asked for. A substituted gateway could accept an unsigned payload.
-    if (gw.getName() !== gateway) {
+    if ((gw.getName() as PaymentGatewayType) !== gateway) {
       this.logger.error(
         `Webhook gateway mismatch: requested '${gateway}' but resolved '${gw.getName()}'`,
       );

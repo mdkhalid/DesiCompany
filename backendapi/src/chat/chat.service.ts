@@ -10,6 +10,7 @@ import { Booking } from '../bookings/entities/booking.entity';
 import { User } from '../users/entities/user.entity';
 import { Provider } from '../users/entities/provider.entity';
 import { Customer } from '../users/entities/customer.entity';
+import { UserRole } from '../common/enums/user-role.enum';
 import { PresenceService } from './presence.service';
 
 export interface BookingSummary {
@@ -80,7 +81,7 @@ export class ChatService {
     // For dual-role users, use the currently active role to avoid duplicate
     // conversations appearing from both customer and provider perspectives.
     const activeRole: 'customer' | 'provider' =
-      user.role === 'provider' ? 'provider' : 'customer';
+      user.role === UserRole.PROVIDER ? 'provider' : 'customer';
 
     const conversations: ConversationItem[] = [];
 
@@ -486,7 +487,8 @@ export class ChatService {
           `${sender.provider.firstName || ''} ${sender.provider.lastName || ''}`.trim();
       }
       if (!senderName) {
-        senderName = sender.role === 'provider' ? 'Provider' : 'Customer';
+        senderName =
+          sender.role === UserRole.PROVIDER ? 'Provider' : 'Customer';
       }
     }
     return {
@@ -516,7 +518,8 @@ export class ChatService {
           `${sender.provider.firstName || ''} ${sender.provider.lastName || ''}`.trim();
       }
       if (!senderName) {
-        senderName = sender.role === 'provider' ? 'Provider' : 'Customer';
+        senderName =
+          sender.role === UserRole.PROVIDER ? 'Provider' : 'Customer';
       }
     }
     return {

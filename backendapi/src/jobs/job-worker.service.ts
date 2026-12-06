@@ -5,7 +5,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { Worker } from 'bullmq';
-import { JobType } from './constants';
+import { JobType, JobPayload } from './constants';
 import { ModulesContainer } from '@nestjs/core';
 import { JobHandler } from './job-processor.service';
 
@@ -28,7 +28,8 @@ export class JobWorker implements OnModuleInit, OnModuleDestroy {
           const handler = this.handlers.get(job.name as JobType);
           if (!handler) return;
           try {
-            await handler(job.data?.payload || job.data);
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+            await handler((job.data?.payload || job.data) as JobPayload);
           } catch (_err) {
             this.logger.warn(
               `Job ${job.id} (${job.name}) failed: ${String(_err)}`,
@@ -68,16 +69,16 @@ export class JobWorker implements OnModuleInit, OnModuleDestroy {
 
   private collectHandlers() {
     for (const [, moduleRef] of this.modulesContainer) {
-      const instance = moduleRef.instance as { handleJob?: Function; handledJobType?: JobType };
+      const instance = moduleRef.instance as {
+        handleJob?: JobHandler;
+        handledJobType?: JobType;
+      };
       if (!instance || typeof instance.handleJob !== 'function') {
         continue;
       }
-      const type = instance.handledJobType as JobType | undefined;
+      const type = instance.handledJobType;
       if (type) {
-        this.handlers.set(
-          type,
-          (instance.handleJob as JobHandler).bind(instance),
-        );
+        this.handlers.set(type, instance.handleJob.bind(instance));
       }
     }
   }

@@ -83,6 +83,7 @@ export class FraudService {
     customerId: string,
     _providerId: string,
   ): Promise<void> {
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const recent = await this.userRepository
       .createQueryBuilder('u')
       .select('count(b.id)', 'cnt')
