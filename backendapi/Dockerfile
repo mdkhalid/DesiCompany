@@ -4,7 +4,9 @@ WORKDIR /app
 
 COPY package*.json ./
 COPY tsconfig*.json ./
-RUN npm ci
+# --include=dev: the builder needs typescript/@nestjs/cli even on hosts
+# whose npm config sets omit=dev.
+RUN npm ci --include=dev
 
 COPY . .
 RUN npm run build

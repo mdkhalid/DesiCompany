@@ -215,7 +215,7 @@ npm run lint
 ## Further Docs
 - `docs/MOBILE_SETUP.md` — detailed Android/iOS device setup
 - `docs/FIREBASE_SETUP.md` — push-notification configuration
-- `docs/AWS_DEPLOYMENT_GUIDE.md` — production deployment
+- `docs/AWS_DEPLOYMENT_GUIDE.md` — production deployment (AWS)
+- `docs/FREE_TIER_DEPLOYMENT.md` — free-tier Docker deployment (testing)
 - `backendapi/README.md` — payments, wallet & commission internals
 - Backend Swagger UI — `http://localhost:3000/api` (dev only)
-- `AGENTS.md` — architecture & conventions for contributors

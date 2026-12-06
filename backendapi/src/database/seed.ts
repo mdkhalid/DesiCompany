@@ -20,6 +20,19 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 async function seed() {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.ALLOW_DANGEROUS_SEED !== 'true'
+  ) {
+    console.error(
+      'Refusing to seed: NODE_ENV=production. This script uses synchronize:true and inserts test users.',
+    );
+    console.error(
+      'Set ALLOW_DANGEROUS_SEED=true to override (only for disposable test databases).',
+    );
+    process.exit(1);
+  }
+
   const dataSource = new DataSource({
     type: 'postgres',
     host: process.env.DB_HOST || 'localhost',
@@ -792,8 +805,12 @@ async function seed() {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const backfillCityRef = async (repo: any, cityColumn: string): Promise<void> => {
+  /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+
+  const backfillCityRef = async (
+    repo: any,
+    cityColumn: string,
+  ): Promise<void> => {
     const rows = await repo.find();
     for (const row of rows) {
       const textCity = row[cityColumn] as string | undefined;
@@ -804,7 +821,7 @@ async function seed() {
       }
     }
   };
-
+  /* eslint-enable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
   if (cityMap.size > 0) {
     await backfillCityRef(customerRepository, 'city');
     await backfillCityRef(providerRepository, 'city');
